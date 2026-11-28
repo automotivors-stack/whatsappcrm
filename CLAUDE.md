@@ -61,6 +61,11 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
   recusa e vincula ao card; banner "Contas de clientes" no Kanban). Toda conta nasce `pendente`; `status_acesso` e
   `oportunidade_id` nunca vêm do navegador. O cliente vê só a fase (texto de cliente) e as mensagens entregues; nunca custo,
   spread, margem, precificação, fornecedor ou dossiê (`tests/areaCliente.test.js`). Conta de cliente nunca abre o CRM
+- `services/contatosPausados.js` + `app/api/contatos-pausados` + `components/ContatosPausados.jsx`: lista no Kanban os contatos
+  com a IA pausada (inclusive sem card, ex.: IA falhou no início) e o botão "Reativar IA" do consultor
+- `content/privacidade.js` + `app/(site)/privacidade`: Política de Privacidade em RASCUNHO (marcadores [preencher]/[confirmar]);
+  enquanto `RASCUNHO = true` fica atrás da senha do painel (fora de `ROTAS_PUBLICAS`). Publicar só com o texto aprovado
+- `scripts/vps/backup-openwa.sh`: backup semanal da sessão do WhatsApp na VPS (instalação e restauração em `docs/deploy.md`, 2.1)
 - `proxy.js` — usuário e senha (HTTP Basic) em tudo, menos a lista `ROTAS_PUBLICAS` (landing, webhook, telas do cliente e `/api/auth/`);
   `tests/acessoPublico.test.js` mapeia todas as rotas e falha se algo novo abrir sem autenticação
 - Landing pública: `app/(site)/page.jsx` + `components/landing/` (hero WebGL em `tunel.js`, GSAP/ScrollTrigger,

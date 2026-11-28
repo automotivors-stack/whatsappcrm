@@ -69,6 +69,102 @@ Conferir da sua máquina (com `OPENWA_BASE_URL=https://openwa.seudominio.com.br`
 npm run verificar -- whatsapp
 ```
 
+### 2.1 Como a VPS foi montada (piloto, 28/11/2026)
+
+Registro do que foi feito, para refazer se precisar. **Nenhum segredo fica neste arquivo**: chave do OpenWA, senha de
+root e segredo do webhook ficam só no servidor e na Vercel.
+
+| Item | Valor |
+|---|---|
+| Provedor | Locaweb, VPS 2 GB / 2 vCPU / 60 GB, Ubuntu 24.04 (`vps75100`, IP `179.188.194.178`) |
+| OpenWA | `rmyndharis/OpenWA` em `/opt/openwa`, `docker compose` de produção (SQLite), versão 0.32.1 |
+| Endereço público | `https://openwa.179-188-194-178.sslip.io` (provisório até o domínio próprio) |
+| Sessão do bot | `crm-bot`, número 5511971621758, id `dda02986-3889-46e9-9033-4d40330274fa` |
+| Webhook | `https://whatsappcrm-xi-eight.vercel.app/api/webhooks/whatsapp`, evento `message.received` |
+| Segredo do webhook | `/root/webhook-secret.txt` no servidor; o mesmo valor em `OPENWA_WEBHOOK_SECRET` na Vercel |
+| Chave do OpenWA | `docker exec openwa-api cat /app/data/.api-key`; a mesma em `OPENWA_API_KEY` na Vercel |
+
+Passo a passo (como root):
+
+```bash
+apt update && apt -y upgrade
+```
+
+```bash
+fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile && echo '/swapfile none swap sw 0 0' >> /etc/fstab
+```
+
+```bash
+curl -fsSL https://get.docker.com | sh
+```
+
+```bash
+ufw allow OpenSSH && ufw allow 80 && ufw allow 443 && ufw --force enable
+```
+
+```bash
+git clone https://github.com/rmyndharis/OpenWA.git /opt/openwa && cd /opt/openwa && cp .env.example .env && echo 'RESOLVE_LID_TO_PHONE=true' >> .env && docker compose up -d --build
+```
+
+O compose de produção publica a porta só em `127.0.0.1:2785`; quem expõe para fora é o Caddy (HTTPS automático). O
+`/mcp` do OpenWA fica bloqueado (404), como a documentação dele recomenda:
+
+```bash
+apt install -y caddy
+```
+
+```bash
+printf 'openwa.179-188-194-178.sslip.io {\n\t@mcp path /mcp /mcp/*\n\trespond @mcp 404\n\treverse_proxy 127.0.0.1:2785\n}\n' > /etc/caddy/Caddyfile && systemctl reload caddy
+```
+
+Sessão: painel do OpenWA → Sessões → `crm-bot` → ler o QR Code no WhatsApp do bot (Aparelhos conectados).
+
+Webhook (segredo novo; depois, copie o mesmo valor para `OPENWA_WEBHOOK_SECRET` na Vercel e faça o Redeploy):
+
+```bash
+openssl rand -hex 32 > /root/webhook-secret.txt && chmod 600 /root/webhook-secret.txt
+```
+
+```bash
+K=$(docker exec openwa-api cat /app/data/.api-key | tr -d '[:space:]'); ID=dda02986-3889-46e9-9033-4d40330274fa
+```
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" -X POST -H "X-API-Key: $K" -H "Content-Type: application/json" -d "{\"url\":\"https://whatsappcrm-xi-eight.vercel.app/api/webhooks/whatsapp\",\"events\":[\"message.received\"],\"secret\":\"$(cat /root/webhook-secret.txt)\"}" "http://127.0.0.1:2785/api/sessions/$ID/webhooks"
+```
+
+Esperado `201`. Para **trocar o segredo**: apague o webhook antigo no painel do OpenWA (Webhooks → lixeira), rode os
+três comandos acima e atualize a Vercel. Teste pelo botão ▶ do webhook no painel: `503` = falta
+`OPENWA_WEBHOOK_SECRET` no deploy (faça o Redeploy); `401` = segredo diferente entre servidor e Vercel.
+
+#### Backup automático da sessão
+
+`scripts/vps/backup-openwa.sh`: todo domingo às 3h para o OpenWA por alguns segundos, copia o volume
+`openwa_openwa-data` para `/root/backups` e guarda os 8 últimos. Para instalar, cole no servidor (o texto codificado é
+o próprio script, porque o repositório do CRM é privado e a VPS não o baixa):
+
+```bash
+echo 'IyEvdXNyL2Jpbi9lbnYgYmFzaAojIEJhY2t1cCBkYSBzZXNzw6NvIGRvIFdoYXRzQXBwICh2b2x1bWUgZG8gT3BlbldBKSBuYSBWUFMuIFJvZGEgcGVsbyBjcm9uIChkb21pbmdvLCAzaCkgZSBndWFyZGEgb3MgOCDDumx0aW1vcy4KIyBPIE9wZW5XQSBmaWNhIHBhcmFkbyBhbGd1bnMgc2VndW5kb3MgZHVyYW50ZSBhIGPDs3BpYSwgcGFyYSBvIGFycXVpdm8gc2FpciBjb25zaXN0ZW50ZS4KIyBJbnN0YWxhw6fDo28gZSByZXN0YXVyYcOnw6NvOiBkb2NzL2RlcGxveS5tZCwgc2XDp8OjbyAiMi4xIENvbW8gYSBWUFMgZm9pIG1vbnRhZGEiLgpzZXQgLWV1byBwaXBlZmFpbAoKUEFTVEE9L3Jvb3QvYmFja3VwcwpWT0xVTUU9b3BlbndhX29wZW53YS1kYXRhCkNPTVBPU0VfRElSPS9vcHQvb3BlbndhCk1BTlRFUj04Cgpta2RpciAtcCAiJFBBU1RBIgpjaG1vZCA3MDAgIiRQQVNUQSIKQVJRVUlWTz0iJFBBU1RBL29wZW53YS0kKGRhdGUgKyVGLSVIJU0pLnRhci5neiIKCmNkICIkQ09NUE9TRV9ESVIiCmRvY2tlciBjb21wb3NlIHN0b3AKIyBSZWxpZ2EgbyBPcGVuV0EgbWVzbW8gc2UgYSBjw7NwaWEgZmFsaGFyLgp0cmFwICdkb2NrZXIgY29tcG9zZSBzdGFydCA+L2Rldi9udWxsJyBFWElUCmRvY2tlciBydW4gLS1ybSAtdiAiJFZPTFVNRSI6L2RhZG9zOnJvIC12ICIkUEFTVEEiOi9iYWNrdXAgYWxwaW5lIFwKICB0YXIgY3pmICIvYmFja3VwLyQoYmFzZW5hbWUgIiRBUlFVSVZPIikiIC1DIC9kYWRvcyAuCmNobW9kIDYwMCAiJEFSUVVJVk8iCgojIE1hbnTDqW0gc8OzIG9zICRNQU5URVIgbWFpcyByZWNlbnRlcy4KbHMgLTF0ICIkUEFTVEEiL29wZW53YS0qLnRhci5neiB8IHRhaWwgLW4gKyQoKE1BTlRFUiArIDEpKSB8IHhhcmdzIC1yIHJtIC1mCmVjaG8gIiQoZGF0ZSAnKyVGICVUJykgYmFja3VwIG9rOiAkQVJRVUlWTyAoJChkdSAtaCAiJEFSUVVJVk8iIHwgY3V0IC1mMSkpIgo=' | base64 -d > /usr/local/bin/backup-openwa.sh && chmod 700 /usr/local/bin/backup-openwa.sh && echo '0 3 * * 0 root /usr/local/bin/backup-openwa.sh >> /var/log/backup-openwa.log 2>&1' > /etc/cron.d/backup-openwa && /usr/local/bin/backup-openwa.sh
+```
+
+O último trecho já roda um backup na hora; o esperado é `backup ok: /root/backups/openwa-….tar.gz`. Para levar uma
+cópia ao seu computador (rodar no **seu** terminal, não no servidor):
+
+```bash
+scp 'root@179.188.194.178:/root/backups/openwa-*.tar.gz' ~/
+```
+
+O arquivo contém a sessão do WhatsApp e a chave do OpenWA: guarde em lugar seguro.
+
+**Restaurar** (servidor novo ou volume perdido, depois de subir o OpenWA como acima):
+
+```bash
+cd /opt/openwa && docker compose stop && docker run --rm -v openwa_openwa-data:/dados -v /root/backups:/backup alpine sh -c 'rm -rf /dados/* && tar xzf /backup/ARQUIVO.tar.gz -C /dados' && docker compose start
+```
+
+Troque `ARQUIVO` pelo nome do backup. A sessão volta conectada, sem ler o QR Code de novo (se o WhatsApp não
+tiver desconectado o aparelho nesse meio tempo).
+
 ---
 
 ## 3. CRM na Vercel
@@ -180,16 +276,23 @@ nunca mostram telefone completo nem conteúdo de mensagem.
 | 5. Teste de fumaça: resposta, resumo, SIM, card | ☐ |
 | 6. Aquecimento planejado, política de privacidade atualizada | ☐ |
 
-## Situação atual (22/11/2026)
+## Situação atual (28/11/2026)
 
 - Projeto na Vercel: `alexandre-theofilo/whatsappcrm` (plano Hobby), ligado ao GitHub `automotivors-stack/whatsappcrm`.
 - **Produção sai da `main`.** O branch de trabalho (`claude/lucid-ride-wde5o1`) gera só prévias; mudança vai para a
   `main` por PR aprovado pelo consultor. Endereço de produção provisório: https://whatsappcrm-xi-eight.vercel.app
   (domínio definitivo: `letstouchbase.com.br`, ainda não comprado).
-- Proteção de acesso: deve proteger **só as prévias** (Settings → Deployment Protection → Vercel Authentication →
-  "Only Preview Deployments"). Com "todas exceto domínio próprio", o `.vercel.app` de produção pede login da Vercel e o
-  OpenWA não consegue chamar o webhook.
-- Modo piloto (`PILOTO_ATIVO`, opcional): a IA só atende contato novo vindo do site ou da lista de teste
-  (`docs/roteiro-homologacao.md`, item 5.1).
-- Variáveis de ambiente: nenhuma cadastrada ainda. A landing funciona sem elas; o CRM responde 503 até cadastrar
-  (lista na seção de variáveis acima).
+- Proteção de acesso: **Standard Protection** (nome atual de "só as prévias"): o `.vercel.app` de produção abre sem
+  login da Vercel, as prévias pedem login. Conferido em janela anônima.
+- Banco: Turso pela integração da Vercel (`lets-touch-base-prod`, região `iad1`; prefixo `TURSO_DATABASE`, só
+  Production). Migrações aplicadas no build de produção.
+- Variáveis em Production: `TURSO_DATABASE_URL`, `TURSO_DATABASE_TURSO_AUTH_TOKEN`, `CRM_USUARIO`, `CRM_SENHA`,
+  `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `OPENWA_BASE_URL`, `OPENWA_API_KEY`, `OPENWA_SESSION_ID`,
+  `OPENWA_WEBHOOK_SECRET`, `ADMIN_WHATSAPP_NUMBER` (5511932074177), `PILOTO_ATIVO=true`, `ANTHROPIC_API_KEY`.
+  Faltam: `RESEND_*` (e-mail) e, opcional, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`.
+- WhatsApp: OpenWA na VPS da Locaweb (seção 2.1), sessão `crm-bot` conectada, webhook ativo.
+- Piloto (28/11/2026): a mensagem do site chega ao CRM (webhook 200), mas a IA respondeu `401 invalid x-api-key`:
+  o contato foi pausado e o alerta chegou ao consultor, como manda a regra 2. Pendências: trocar a
+  `ANTHROPIC_API_KEY`, reativar o contato de teste (Kanban → contatos com a IA pausada) e refazer a jornada até o
+  card; trocar o segredo do webhook (apareceu em prints), reiniciar a VPS uma vez e instalar o backup automático
+  (seção 2.1).
