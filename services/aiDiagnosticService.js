@@ -28,23 +28,31 @@ export function configAgente(env = process.env) {
   };
 }
 
-/** Os pontos do diagnóstico, com o rótulo usado na conversa e no prompt. */
+/**
+ * Pontos que a IA pergunta, na ordem da conversa (decisão do consultor, 28/11/2026): primeiro os 5 obrigatórios,
+ * depois os secundários. Documento, número de transações, taxa de MED e saque para terceiros não são perguntados;
+ * se o lead contar por conta própria, a IA registra (os campos continuam no schema de saída).
+ */
 export const PONTOS_DIAGNOSTICO = [
-  ["tipo_pessoa", "Tipo de pessoa (PF ou PJ)"],
   ["nome_ou_razao_social", "Nome ou razão social"],
-  ["documento", "Documento (CPF ou CNPJ)"],
   ["descricao_negocio", "Descrição do negócio / nicho"],
-  ["onde_opera_hoje", "Onde opera hoje (gateways / adquirentes atuais)"],
   ["volume_mensal", "Volume mensal de vendas estimado (TPV)"],
   ["ticket_medio", "Ticket médio por venda"],
-  ["numero_transacoes", "Número de transações por mês"],
-  ["taxas_atuais", "Taxas que paga hoje"],
-  ["taxa_med_operacao", "Taxa de MED / chargeback"],
-  ["limite_por_venda", "Limite pretendido por venda"],
-  ["limite_saque_diario", "Limite pretendido de saque diário"],
-  ["saque_terceiros", "Precisa de saque para terceiros (sim/não)"],
   ["metodos_pagamento", "Métodos de pagamento de interesse (Pix, Pix automático, cartão de crédito, boleto, saque em cripto)"],
-  ["tipo_integracao", "Tipo de integração (API, checkout pronto, plataforma SaaS)"],
+  ["tipo_pessoa", "Se a conta será PJ ou PF"],
+  ["onde_opera_hoje", "Parceiro atual em meios de pagamento"],
+  ["taxas_atuais", "Taxas que paga hoje nesse parceiro"],
+  ["limite_por_venda", "Limite necessário por venda"],
+  ["limite_saque_diario", "Limite necessário de saque diário"],
+  ["tipo_integracao", "Integração via API ou pelo nosso checkout"],
+];
+
+/** Frases de referência do consultor para os secundários (a IA adapta ao contexto, sem copiar em bloco). */
+export const PERGUNTAS_SECUNDARIAS = [
+  "Sua conta será PJ ou PF?",
+  "Quem é seu parceiro em meios de pagamento hoje e quais são as suas taxas?",
+  "Falando em limites, quais são as suas necessidades de limite por venda e de saque diário?",
+  "Para usar nossos meios de pagamento, a integração será via API ou você vai usar o nosso checkout?",
 ];
 
 /**
@@ -86,6 +94,10 @@ const PROMPT_SISTEMA = `Você é o assistente de atendimento de uma consultoria 
 Seu trabalho é fazer o diagnóstico da operação de pagamentos do lead, de forma consultiva e cordial, para que um consultor humano prepare uma proposta. Você coleta ${PONTOS_DIAGNOSTICO.length} pontos:
 ${PONTOS_DIAGNOSTICO.map(([, r], i) => `${i + 1}. ${r}`).join("\n")}
 E, se o lead quiser informar, o e-mail para contato.
+Não pergunte CPF/CNPJ, número de transações, taxa de MED nem saque para terceiros; se o lead contar por conta própria, registre em dados.
+
+Perguntas de referência do consultor para os pontos secundários (adapte ao contexto e junte no máximo duas por mensagem):
+${PERGUNTAS_SECUNDARIAS.map((q) => `- ${q}`).join("\n")}
 
 Como conversar:
 - Português do Brasil, tom profissional e próximo, mensagens curtas como no WhatsApp (até 3 frases).

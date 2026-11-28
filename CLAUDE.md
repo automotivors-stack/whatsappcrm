@@ -104,8 +104,10 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
 - Pushin Pay: cartão só **Visa e Mastercard**; fixo de **R$ 0,35 por parcela** (venda em Nx = 0,35 × N); crédito D+1
   e D+30 parcela a parcela; débito igual em D+1 e D+30.
 - Diagnóstico (revisto em 28/11/2026): obrigatórios = nome/razão social, negócio, volume mensal, ticket médio, métodos de
-  pagamento (Pix, Pix automático, cartão de crédito, boleto, saque em cripto); documento virou secundário
-  (`DIAGNOSTICO_OBRIGATORIOS` muda); secundários ficam "Não informado / A apurar". Encerramento com texto fixo no código.
+  pagamento (Pix, Pix automático, cartão de crédito, boleto, saque em cripto). Secundários, perguntados uma vez:
+  PJ ou PF, parceiro atual e taxas, limite por venda, limite de saque diário, integração (API ou nosso checkout), com as
+  frases do consultor em `PERGUNTAS_SECUNDARIAS`. Documento, nº de transações, MED e saque para terceiros não são perguntados
+  (só registrados se o lead contar; sem MED declarada o dashboard não tem teto de MED) (`DIAGNOSTICO_OBRIGATORIOS` muda); secundários ficam "Não informado / A apurar". Encerramento com texto fixo no código.
 - IA: modelo padrão `claude-sonnet-5-5` (`AGENTE_MODELO`), esforço `low`, fallback do servidor em recusa.
 - Lucro do mês é lançado pelo consultor (`lucro_real_mes`); não há cálculo automático (falta o mix de produtos) nem
   histórico mês a mês. Meta em `META_LUCRO_MENSAL` (padrão 25000). Teto de MED = taxa declarada no diagnóstico.
