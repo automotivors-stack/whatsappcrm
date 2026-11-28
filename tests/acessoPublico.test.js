@@ -95,3 +95,8 @@ test("o matcher só deixa de fora os estáticos do build", () => {
   for (const c of ["/", "/kanban", "/api/leads", "/api/webhooks/whatsapp", "/qualquer"]) assert.ok(re.test(c), `${c} precisa passar pelo proxy`);
   for (const c of ["/_next/static/chunks/a.js", "/_next/image", "/favicon.ico"]) assert.ok(!re.test(c), c);
 });
+
+test("política de privacidade em rascunho fica atrás da senha", async () => {
+  const { RASCUNHO } = await import("../content/privacidade.js");
+  if (RASCUNHO) assert.equal(proxy(req("GET", "/privacidade"))?.status, 401);
+});
