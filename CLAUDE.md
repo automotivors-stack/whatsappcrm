@@ -103,7 +103,8 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
 - Grafia do parceiro no sistema: **Kluubpay** (não confirmada; o manual e mensagens usam "KlubbPay").
 - Pushin Pay: cartão só **Visa e Mastercard**; fixo de **R$ 0,35 por parcela** (venda em Nx = 0,35 × N); crédito D+1
   e D+30 parcela a parcela; débito igual em D+1 e D+30.
-- Diagnóstico: obrigatórios = nome/razão social, documento, negócio, volume mensal, métodos de pagamento
+- Diagnóstico (revisto em 28/11/2026): obrigatórios = nome/razão social, negócio, volume mensal, ticket médio, métodos de
+  pagamento (Pix, Pix automático, cartão de crédito, boleto, saque em cripto); documento virou secundário
   (`DIAGNOSTICO_OBRIGATORIOS` muda); secundários ficam "Não informado / A apurar". Encerramento com texto fixo no código.
 - IA: modelo padrão `claude-sonnet-5-5` (`AGENTE_MODELO`), esforço `low`, fallback do servidor em recusa.
 - Lucro do mês é lançado pelo consultor (`lucro_real_mes`); não há cálculo automático (falta o mix de produtos) nem

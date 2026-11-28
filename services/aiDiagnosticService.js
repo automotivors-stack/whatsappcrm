@@ -1,5 +1,5 @@
 // Motor de diagnóstico: a IA conversa com o lead pelo WhatsApp em qualificação progressiva
-// (uma ou duas perguntas por vez) até preencher os 14 pontos da operação.
+// (uma ou duas perguntas por vez) até preencher os pontos da operação (PONTOS_DIAGNOSTICO).
 //
 // Divisão de responsabilidades:
 //  - O MODELO conversa e extrai dados (saída JSON validada por schema).
@@ -28,31 +28,33 @@ export function configAgente(env = process.env) {
   };
 }
 
-/** Os 14 pontos, com o rótulo usado na conversa e no prompt. */
+/** Os pontos do diagnóstico, com o rótulo usado na conversa e no prompt. */
 export const PONTOS_DIAGNOSTICO = [
   ["tipo_pessoa", "Tipo de pessoa (PF ou PJ)"],
   ["nome_ou_razao_social", "Nome ou razão social"],
   ["documento", "Documento (CPF ou CNPJ)"],
   ["descricao_negocio", "Descrição do negócio / nicho"],
   ["onde_opera_hoje", "Onde opera hoje (gateways / adquirentes atuais)"],
-  ["volume_mensal", "Volume mensal estimado (TPV)"],
+  ["volume_mensal", "Volume mensal de vendas estimado (TPV)"],
+  ["ticket_medio", "Ticket médio por venda"],
   ["numero_transacoes", "Número de transações por mês"],
   ["taxas_atuais", "Taxas que paga hoje"],
   ["taxa_med_operacao", "Taxa de MED / chargeback"],
   ["limite_por_venda", "Limite pretendido por venda"],
   ["limite_saque_diario", "Limite pretendido de saque diário"],
   ["saque_terceiros", "Precisa de saque para terceiros (sim/não)"],
-  ["metodos_pagamento", "Métodos de pagamento desejados (Pix, BolePix, cartão D+1/D+30, cripto USDT)"],
+  ["metodos_pagamento", "Métodos de pagamento de interesse (Pix, Pix automático, cartão de crédito, boleto, saque em cripto)"],
   ["tipo_integracao", "Tipo de integração (API, checkout pronto, plataforma SaaS)"],
 ];
 
 /**
- * Mínimo viável para encerrar e mandar ao consultor (decisão de 21/11/2026).
+ * Mínimo viável para encerrar e mandar ao consultor (decisão de 21/11/2026, revista em 28/11/2026:
+ * sai o documento, entra o ticket médio).
  * Os demais pontos são secundários: a IA pergunta uma vez e, se o lead não souber ou não
  * quiser dizer, fica "Não informado / A apurar". Para mudar, use DIAGNOSTICO_OBRIGATORIOS.
  */
 export const OBRIGATORIOS_PADRAO = [
-  "nome_ou_razao_social", "documento", "descricao_negocio", "volume_mensal", "metodos_pagamento",
+  "nome_ou_razao_social", "descricao_negocio", "volume_mensal", "ticket_medio", "metodos_pagamento",
 ];
 
 /** Valor gravado nos pontos secundários que o lead não soube ou não quis informar. */
@@ -81,7 +83,7 @@ export function perguntaPara(campo) {
 // ---- prompt (estável: fica em cache) ----
 const PROMPT_SISTEMA = `Você é o assistente de atendimento de uma consultoria brasileira de meios de pagamento, conversando pelo WhatsApp com quem procurou a consultoria (o "lead").
 
-Seu trabalho é fazer o diagnóstico da operação de pagamentos do lead, de forma consultiva e cordial, para que um consultor humano prepare uma proposta. Você coleta 14 pontos:
+Seu trabalho é fazer o diagnóstico da operação de pagamentos do lead, de forma consultiva e cordial, para que um consultor humano prepare uma proposta. Você coleta ${PONTOS_DIAGNOSTICO.length} pontos:
 ${PONTOS_DIAGNOSTICO.map(([, r], i) => `${i + 1}. ${r}`).join("\n")}
 E, se o lead quiser informar, o e-mail para contato.
 

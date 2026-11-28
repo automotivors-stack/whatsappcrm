@@ -12,6 +12,7 @@ const CAMPOS = [
   ["tipo_pessoa", "Tipo"],
   ["descricao_negocio", "Negócio"],
   ["volume_mensal", "Volume declarado"],
+  ["ticket_medio", "Ticket médio"],
   ["metodos_pagamento", "Métodos"],
   ["taxa_med_operacao", "Taxa MED"],
   ["limite_por_venda", "Limite por venda"],
