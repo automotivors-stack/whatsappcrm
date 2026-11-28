@@ -54,6 +54,10 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
 - `services/dashboard.js` + `app/api/dashboard/metrics` · `app/(crm)/kanban`, `app/(crm)/dashboard`, `components/`
 - `lib/piloto.js` — modo piloto (`PILOTO_ATIVO`, desligado por padrão): contato novo só entra com a frase do site
   ("Quero um diagnóstico") ou na lista `PILOTO_NUMEROS_TESTE`; o resto é ignorado sem gravar nada (`tests/piloto.test.js`)
+- `services/triagem.js` — quem chama sem vir do site recebe as boas-vindas fixas do "assistente virtual do Alexandre"
+  (1 pessoal · 2 já é cliente/suporte · 3 meios de pagamento). 1 e 2 → bot pausado + aviso ao consultor; 3 → "vou fazer
+  algumas perguntas…, pode ser?": sim → diagnóstico, não → consultor. Estado em `contatos.triagem` (migração 8); respostas
+  óbvias lidas pelo servidor, texto livre classificado pela IA (`tests/triagem.test.js`)
 - `lib/origemSite.js` — o servidor lê a mensagem do formulário da landing e grava `contatos.origem = 'site'` e
   `dados_site` (a primeira origem fica); a IA recebe `<formulario_site>` e não pergunta de novo; aviso e dossiê mostram a origem
 - Área do cliente: `lib/auth.js` (Better Auth, e-mail e senha ou Google; tabelas `cliente_*`, migração 6) ·

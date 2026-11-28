@@ -40,6 +40,8 @@ beforeEach(async () => {
   pasta = mkdtempSync(join(tmpdir(), "crm-fase5-"));
   db = createClient({ url: `file:${join(pasta, "t.db")}` });
   await migrar(db);
+  // O lead destes testes já passou pela triagem (services/triagem.js, testada em tests/triagem.test.js).
+  await db.execute({ sql: "INSERT INTO contatos (phone_number, triagem) VALUES (?, 'comercial')", args: [LEAD] });
   enviados = []; seq = 0; chamadas = []; roteiro = [];
 });
 afterEach(() => { db.close(); rmSync(pasta, { recursive: true, force: true }); });
