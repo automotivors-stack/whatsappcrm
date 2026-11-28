@@ -15,7 +15,7 @@ export const SECOES = [
     titulo: "1. Quem somos",
     paragrafos: [
       `Esta política explica como a ${EMPRESA.nome}, CNPJ ${EMPRESA.cnpj}, trata os dados pessoais de quem visita o site, conversa com a gente pelo WhatsApp ou usa a área do cliente. Para fins da Lei Geral de Proteção de Dados (Lei 13.709/2018, LGPD), a ${EMPRESA.nome} é a controladora desses dados.`,
-      "Endereço: [preencher]. Contato do encarregado de dados (DPO): [preencher nome e e-mail].",
+      "Endereço: [preencher]. Contato do encarregado de dados (DPO): contato@alexandretheofilo.com.br.",
     ],
   },
   {
@@ -53,7 +53,7 @@ export const SECOES = [
       "Anthropic (processamento da conversa pela IA, como descrito no item 4).",
       "Google, só se você escolher entrar com a conta Google.",
       "Resend (envio de e-mails), quando usamos e-mail para falar com você. [confirmar quando o e-mail estiver ativo]",
-      "Instituições de pagamento parceiras, só se você decidir seguir com a abertura de conta, e apenas os dados necessários para isso. [confirmar]",
+      "Instituições de pagamento parceiras, só se você decidir seguir com a contratação, e apenas os dados necessários para a emissão da cobrança.",
       "Autoridades públicas, quando a lei exigir.",
     ],
   },
@@ -72,7 +72,7 @@ export const SECOES = [
   {
     titulo: "8. Por quanto tempo guardamos",
     paragrafos: [
-      "Guardamos os dados enquanto houver relacionamento comercial e, depois, pelo prazo de [preencher] ou pelo tempo exigido por lei. Se o atendimento não seguir, os dados do diagnóstico são guardados por [preencher] e depois apagados ou anonimizados. [preencher prazos]",
+      "Se o atendimento não seguir, apagamos ou anonimizamos os dados do diagnóstico e da conversa em até 2 meses. Se você se tornar cliente, guardamos os dados enquanto durar o relacionamento e por até 2 meses depois do fim, exceto o que a lei nos obrigar a manter por mais tempo. [confirmar: a limpeza automática ainda não está ativa]",
     ],
   },
   {
@@ -90,7 +90,7 @@ export const SECOES = [
   {
     titulo: "10. Como pedir",
     paragrafos: [
-      "Para exercer seus direitos ou tirar dúvidas, fale com a gente pelo e-mail [preencher] ou pelo WhatsApp do site. Respondemos no prazo da LGPD. Você também pode procurar a Autoridade Nacional de Proteção de Dados (ANPD).",
+      "Para exercer seus direitos ou tirar dúvidas, fale com a gente pelo e-mail contato@alexandretheofilo.com.br ou pelo WhatsApp do site. Respondemos no prazo da LGPD. Você também pode procurar a Autoridade Nacional de Proteção de Dados (ANPD).",
     ],
   },
   {
