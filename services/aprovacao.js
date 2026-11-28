@@ -6,7 +6,7 @@ import { chatIdDoTelefone, mascarar } from "../lib/telefone.js";
 /** Campos do diagnóstico aceitos; são as colunas de `oportunidades` preenchidas pela conversa. */
 export const CAMPOS_DIAGNOSTICO = [
   "tipo_pessoa", "nome_ou_razao_social", "documento", "descricao_negocio", "onde_opera_hoje",
-  "volume_mensal", "numero_transacoes", "taxas_atuais", "taxa_med_operacao", "limite_por_venda",
+  "volume_mensal", "ticket_medio", "numero_transacoes", "taxas_atuais", "taxa_med_operacao", "limite_por_venda",
   "limite_saque_diario", "saque_terceiros", "metodos_pagamento", "tipo_integracao",
   "whatsapp_contato", "email_contato", "resumo_executivo",
 ];
@@ -58,6 +58,7 @@ export function formatarAvisoAdmin(dados, id, origem = null) {
     `• Cliente: ${v("nome_ou_razao_social")}`,
     `• Documento: ${v("documento")}`,
     `• Volume Declarado: ${volume}`,
+    `• Ticket Médio: ${v("ticket_medio")}`,
     `• Taxa MED: ${v("taxa_med_operacao")}`,
     `• Limite Venda: ${v("limite_por_venda")}`,
     `• Resumo: ${v("resumo_executivo")}`,

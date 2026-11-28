@@ -54,6 +54,10 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
 - `services/dashboard.js` + `app/api/dashboard/metrics` · `app/(crm)/kanban`, `app/(crm)/dashboard`, `components/`
 - `lib/piloto.js` — modo piloto (`PILOTO_ATIVO`, desligado por padrão): contato novo só entra com a frase do site
   ("Quero um diagnóstico") ou na lista `PILOTO_NUMEROS_TESTE`; o resto é ignorado sem gravar nada (`tests/piloto.test.js`)
+- `services/triagem.js` — quem chama sem vir do site recebe as boas-vindas fixas do "assistente virtual do Alexandre"
+  (1 pessoal · 2 já é cliente/suporte · 3 meios de pagamento). 1 e 2 → bot pausado + aviso ao consultor; 3 → "vou fazer
+  algumas perguntas…, pode ser?": sim → diagnóstico, não → consultor. Estado em `contatos.triagem` (migração 8); respostas
+  óbvias lidas pelo servidor, texto livre classificado pela IA (`tests/triagem.test.js`)
 - `lib/origemSite.js` — o servidor lê a mensagem do formulário da landing e grava `contatos.origem = 'site'` e
   `dados_site` (a primeira origem fica); a IA recebe `<formulario_site>` e não pergunta de novo; aviso e dossiê mostram a origem
 - Área do cliente: `lib/auth.js` (Better Auth, e-mail e senha ou Google; tabelas `cliente_*`, migração 6) ·
@@ -103,8 +107,11 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
 - Grafia do parceiro no sistema: **Kluubpay** (não confirmada; o manual e mensagens usam "KlubbPay").
 - Pushin Pay: cartão só **Visa e Mastercard**; fixo de **R$ 0,35 por parcela** (venda em Nx = 0,35 × N); crédito D+1
   e D+30 parcela a parcela; débito igual em D+1 e D+30.
-- Diagnóstico: obrigatórios = nome/razão social, documento, negócio, volume mensal, métodos de pagamento
-  (`DIAGNOSTICO_OBRIGATORIOS` muda); secundários ficam "Não informado / A apurar". Encerramento com texto fixo no código.
+- Diagnóstico (revisto em 28/11/2026): obrigatórios = nome/razão social, negócio, volume mensal, ticket médio, métodos de
+  pagamento (Pix, Pix automático, cartão de crédito, boleto, saque em cripto). Secundários, perguntados uma vez:
+  PJ ou PF, parceiro atual e taxas, limite por venda, limite de saque diário, integração (API ou nosso checkout), com as
+  frases do consultor em `PERGUNTAS_SECUNDARIAS`. Documento, nº de transações, MED e saque para terceiros não são perguntados
+  (só registrados se o lead contar; sem MED declarada o dashboard não tem teto de MED) (`DIAGNOSTICO_OBRIGATORIOS` muda); secundários ficam "Não informado / A apurar". Encerramento com texto fixo no código.
 - IA: modelo padrão `claude-sonnet-5-5` (`AGENTE_MODELO`), esforço `low`, fallback do servidor em recusa.
 - Lucro do mês é lançado pelo consultor (`lucro_real_mes`); não há cálculo automático (falta o mix de produtos) nem
   histórico mês a mês. Meta em `META_LUCRO_MENSAL` (padrão 25000). Teto de MED = taxa declarada no diagnóstico.

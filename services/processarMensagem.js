@@ -46,6 +46,30 @@ async function alertarFalhaIA(ctx, telefone, erro) {
   }
 }
 
+/** Triagem mandou para o consultor: pausa o bot do contato e avisa no WhatsApp do consultor. */
+export function textoEncaminhamento({ telefone, nome, motivo, mensagem }) {
+  const trecho = String(mensagem ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+  return [
+    `📩 *Atendimento para você:* +${telefone}${nome ? ` (${nome})` : ""} ${motivo}.`,
+    trecho ? `Última mensagem: "${trecho}"` : null,
+    "O bot foi pausado nesse contato: responda pelo WhatsApp do bot. Para devolver à IA: Kanban → contatos com a IA pausada.",
+  ].filter(Boolean).join("\n");
+}
+
+async function encaminharAoConsultor(ctx, telefone, motivo, mensagem) {
+  await ctx.db.execute({
+    sql: "UPDATE contatos SET status_relacionamento = ?, updated_at = CURRENT_TIMESTAMP WHERE phone_number = ?",
+    args: [STATUS_PAUSADO, telefone],
+  });
+  const { rows } = await ctx.db.execute({ sql: "SELECT nome FROM contatos WHERE phone_number = ?", args: [telefone] });
+  try {
+    await ctx.enviar(chatIdDoTelefone(ctx.adminNumero), textoEncaminhamento({ telefone, nome: rows[0]?.nome, motivo, mensagem }));
+  } catch (e) {
+    console.error(`[triagem] aviso de encaminhamento não enviado (${mascarar(telefone)}): ${e?.message ?? e}`);
+  }
+  console.info(`[triagem] ${mascarar(telefone)} encaminhado ao consultor`);
+}
+
 export async function processarEventoOpenWA(ctx, payload) {
   const { db } = ctx;
   if (payload?.event !== "message.received") return { acao: "ignorado_evento" };
@@ -154,6 +178,10 @@ export async function processarEventoOpenWA(ctx, payload) {
       sql: "INSERT INTO mensagens_historico (phone_number, role, content) VALUES (?, 'assistant', ?)",
       args: [telefone, resposta.texto],
     });
+  }
+  if (resposta?.encaminhar) {
+    await encaminharAoConsultor(ctx, telefone, resposta.encaminhar.motivo, conteudo);
+    return { acao: "encaminhado" };
   }
   if (resposta?.diagnosticoFinal) {
     const { id } = await finalizarDiagnostico(ctx, telefone, resposta.diagnosticoFinal);

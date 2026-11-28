@@ -8,13 +8,13 @@ const novoBanco = () => createClient({ url: ":memory:" });
 
 const ESPERADO = {
   contatos: ["phone_number", "nome", "tipo_pessoa", "documento", "descricao_negocio", "volume_mensal",
-    "status_relacionamento", "created_at", "updated_at", "dados_diagnostico", "origem", "dados_site"],
+    "status_relacionamento", "created_at", "updated_at", "dados_diagnostico", "origem", "dados_site", "triagem"],
   mensagens_historico: ["id", "phone_number", "role", "content", "created_at"],
   oportunidades: ["id", "phone_number", "tipo_pessoa", "nome_ou_razao_social", "documento", "descricao_negocio",
     "onde_opera_hoje", "volume_mensal", "numero_transacoes", "taxas_atuais", "taxa_med_operacao",
     "limite_por_venda", "limite_saque_diario", "saque_terceiros", "metodos_pagamento", "tipo_integracao",
     "whatsapp_contato", "email_contato", "resumo_executivo", "status_kanban", "fornecedor_operacao",
-    "dados_precificacao", "volume_real_mes", "med_real_mes", "created_at", "lucro_real_mes"],
+    "dados_precificacao", "volume_real_mes", "med_real_mes", "created_at", "lucro_real_mes", "ticket_medio"],
   interacoes_cliente: ["id", "oportunidade_id", "tipo", "destinatario", "assunto", "mensagem", "status_envio",
     "created_at"],
   eventos_processados: ["message_id", "provider", "created_at"],
@@ -31,7 +31,7 @@ test("cria as 5 tabelas com as colunas exatas", async () => {
 
 test("migração é idempotente", async () => {
   const db = novoBanco();
-  assert.equal((await migrar(db)).length, 6);
+  assert.equal((await migrar(db)).length, 8);
   assert.equal((await migrar(db)).length, 0);
 });
 

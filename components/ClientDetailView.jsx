@@ -36,12 +36,13 @@ export function BadgeFornecedor({ fornecedor }) {
   );
 }
 
-// Os 14 pontos do diagnóstico (nome e documento ficam no cabeçalho).
+// Os pontos do diagnóstico (nome e documento ficam no cabeçalho).
 const DIAGNOSTICO = [
   ["tipo_pessoa", "Tipo de pessoa"],
   ["descricao_negocio", "Negócio"],
   ["onde_opera_hoje", "Onde opera hoje"],
   ["volume_mensal", "Volume mensal declarado"],
+  ["ticket_medio", "Ticket médio"],
   ["numero_transacoes", "Transações por mês"],
   ["taxas_atuais", "Taxas atuais"],
   ["taxa_med_operacao", "Taxa de MED declarada"],
