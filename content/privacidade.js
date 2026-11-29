@@ -72,7 +72,7 @@ export const SECOES = [
   {
     titulo: "8. Por quanto tempo guardamos",
     paragrafos: [
-      "Se o atendimento não seguir, apagamos ou anonimizamos os dados do diagnóstico e da conversa em até 2 meses. Se você se tornar cliente, guardamos os dados enquanto durar o relacionamento e por até 2 meses depois do fim, exceto o que a lei nos obrigar a manter por mais tempo. [confirmar: a limpeza automática ainda não está ativa]",
+      "Se o atendimento não seguir, apagamos ou anonimizamos os dados do diagnóstico e da conversa em até 2 meses. Se você se tornar cliente, guardamos os dados enquanto durar o relacionamento e por até 2 meses depois do fim, exceto o que a lei nos obrigar a manter por mais tempo.",
     ],
   },
   {

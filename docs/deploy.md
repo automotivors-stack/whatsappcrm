@@ -80,7 +80,7 @@ root e segredo do webhook ficam só no servidor e na Vercel.
 | OpenWA | `rmyndharis/OpenWA` em `/opt/openwa`, `docker compose` de produção (SQLite), versão 0.32.1 |
 | Endereço público | `https://openwa.179-188-194-178.sslip.io` (provisório até o domínio próprio) |
 | Sessão do bot | `crm-bot`, número 5511971621758, id `dda02986-3889-46e9-9033-4d40330274fa` |
-| Webhook | `https://whatsappcrm-xi-eight.vercel.app/api/webhooks/whatsapp`, evento `message.received` |
+| Webhook | `https://whatsappcrm-xi-eight.vercel.app/api/webhooks/whatsapp`, eventos `message.received` e `message.sent` |
 | Segredo do webhook | `/root/webhook-secret.txt` no servidor; o mesmo valor em `OPENWA_WEBHOOK_SECRET` na Vercel |
 | Chave do OpenWA | `docker exec openwa-api cat /app/data/.api-key`; a mesma em `OPENWA_API_KEY` na Vercel |
 
@@ -130,12 +130,39 @@ K=$(docker exec openwa-api cat /app/data/.api-key | tr -d '[:space:]'); ID=dda02
 ```
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}\n" -X POST -H "X-API-Key: $K" -H "Content-Type: application/json" -d "{\"url\":\"https://whatsappcrm-xi-eight.vercel.app/api/webhooks/whatsapp\",\"events\":[\"message.received\"],\"secret\":\"$(cat /root/webhook-secret.txt)\"}" "http://127.0.0.1:2785/api/sessions/$ID/webhooks"
+curl -s -o /dev/null -w "%{http_code}\n" -X POST -H "X-API-Key: $K" -H "Content-Type: application/json" -d "{\"url\":\"https://whatsappcrm-xi-eight.vercel.app/api/webhooks/whatsapp\",\"events\":[\"message.received\",\"message.sent\"],\"secret\":\"$(cat /root/webhook-secret.txt)\"}" "http://127.0.0.1:2785/api/sessions/$ID/webhooks"
 ```
 
 Esperado `201`. Para **trocar o segredo**: apague o webhook antigo no painel do OpenWA (Webhooks → lixeira), rode os
 três comandos acima e atualize a Vercel. Teste pelo botão ▶ do webhook no painel: `503` = falta
 `OPENWA_WEBHOOK_SECRET` no deploy (faça o Redeploy); `401` = segredo diferente entre servidor e Vercel.
+
+`message.sent` (desde 29/11/2026): o que o consultor digita no celular do bot entra no histórico do card (só contatos
+com card; o eco do que a IA e o painel enviaram é descartado). Para acrescentar o evento num webhook já cadastrado:
+
+```bash
+W=$(curl -s -H "X-API-Key: $K" "http://127.0.0.1:2785/api/sessions/$ID/webhooks" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4); echo "$W"
+```
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" -X PUT -H "X-API-Key: $K" -H "Content-Type: application/json" -d '{"events":["message.received","message.sent"]}' "http://127.0.0.1:2785/api/sessions/$ID/webhooks/$W"
+```
+
+Esperado `200`.
+
+#### Mensagens guardadas no OpenWA (2 meses)
+
+O OpenWA guarda as mensagens no próprio banco **para sempre** por padrão. Para seguir a Política de Privacidade
+(2 meses), o `.env` do OpenWA tem `MESSAGE_RETENTION_DAYS=60` (apaga diariamente as mais antigas; o histórico do card no
+CRM segue a limpeza do CRM, seção 3.6). Instalação:
+
+```bash
+cd /opt/openwa && grep -q '^MESSAGE_RETENTION_DAYS=' .env && sed -i 's/^MESSAGE_RETENTION_DAYS=.*/MESSAGE_RETENTION_DAYS=60/' .env || echo 'MESSAGE_RETENTION_DAYS=60' >> .env; grep '^MESSAGE_RETENTION_DAYS' .env
+```
+
+```bash
+cd /opt/openwa && docker compose up -d && sleep 30 && /usr/local/bin/religar-sessao.sh
+```
 
 #### Backup automático e religar a sessão
 
@@ -212,6 +239,8 @@ Copie da homologação, trocando o banco:
 | `ANTHROPIC_API_KEY` | chave de produção |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | remetente com domínio verificado |
 | `META_LUCRO_MENSAL` | opcional (padrão 25000) |
+| `CRON_SECRET` | `openssl rand -hex 32`: libera a limpeza diária (seção 3.6) |
+| `LIMPEZA_DIAS` | **vazio** (padrão 60 dias; mínimo 30) |
 | `AGENTE_MODELO` | **vazio** (padrão `claude-sonnet-5-5`) |
 | `AGENTE_TIMEOUT_MS`, `AGENTE_TENTATIVAS_EXTRAS`, `OPENWA_TIMEOUT_MS` | **vazios** (padrões feitos para a Vercel) |
 
@@ -241,6 +270,20 @@ OpenWA, se possível.
 3. O painel fica protegido pelo `CRM_USUARIO`/`CRM_SENHA` (o `proxy.js`); o webhook, pela assinatura HMAC.
 
 Conferir: abra `https://crm.seudominio.com.br/dashboard`. O navegador pede usuário e senha, e o painel abre vazio.
+
+### 3.6 Limpeza automática (2 meses)
+
+`vercel.json` agenda `GET /api/cron/limpeza` todo dia às 06:17 UTC (03:17 em Brasília). A rota só roda com
+`Authorization: Bearer <CRON_SECRET>`, que a Vercel manda sozinha quando a variável existe; sem ela, responde 503 e
+nada é apagado. Apaga, depois de `LIMPEZA_DIAS` (60) sem movimento (regras aprovadas pelo consultor em 29/11/2026):
+
+- cards marcados como **perdidos** há mais de 60 dias (com agenda, interações e o diagnóstico aprovado);
+- **diagnósticos recusados** (NÃO do consultor);
+- **contas recusadas** da área do cliente (com sessões e logins);
+- **conversas de quem nunca virou card**: mensagens e contato, sem pendência aberta e sem mensagem nos últimos 60 dias.
+
+Cards ativos no Kanban nunca são apagados. Para ver o que sairia sem apagar nada: `npm run limpeza` (com o `.env`
+apontando para o banco); o log da Vercel (Logs → `/api/cron/limpeza`) mostra só as contagens.
 
 ---
 
@@ -293,7 +336,7 @@ nunca mostram telefone completo nem conteúdo de mensagem.
 | 5. Teste de fumaça: resposta, resumo, SIM, card | ☐ |
 | 6. Aquecimento planejado, política de privacidade atualizada | ☐ |
 
-## Situação atual (28/11/2026)
+## Situação atual (29/11/2026)
 
 - Projeto na Vercel: `alexandre-theofilo/whatsappcrm` (plano Hobby), ligado ao GitHub `automotivors-stack/whatsappcrm`.
 - **Produção sai da `main`.** O branch de trabalho (`claude/lucid-ride-wde5o1`) gera só prévias; mudança vai para a
@@ -305,11 +348,10 @@ nunca mostram telefone completo nem conteúdo de mensagem.
   Production). Migrações aplicadas no build de produção.
 - Variáveis em Production: `TURSO_DATABASE_URL`, `TURSO_DATABASE_TURSO_AUTH_TOKEN`, `CRM_USUARIO`, `CRM_SENHA`,
   `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `OPENWA_BASE_URL`, `OPENWA_API_KEY`, `OPENWA_SESSION_ID`,
-  `OPENWA_WEBHOOK_SECRET`, `ADMIN_WHATSAPP_NUMBER` (5511932074177), `PILOTO_ATIVO=true`, `ANTHROPIC_API_KEY`.
-  Faltam: `RESEND_*` (e-mail) e, opcional, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`.
+  `OPENWA_WEBHOOK_SECRET`, `ADMIN_WHATSAPP_NUMBER` (5511932074177), `PILOTO_ATIVO=false`, `ANTHROPIC_API_KEY`.
+  Faltam: `CRON_SECRET` (limpeza, seção 3.6), `RESEND_*` (e-mail) e, opcional, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`.
 - WhatsApp: OpenWA na VPS da Locaweb (seção 2.1), sessão `crm-bot` conectada, webhook ativo.
-- Piloto (28/11/2026): a mensagem do site chega ao CRM (webhook 200), mas a IA respondeu `401 invalid x-api-key`:
-  o contato foi pausado e o alerta chegou ao consultor, como manda a regra 2. Pendências: trocar a
-  `ANTHROPIC_API_KEY`, reativar o contato de teste (Kanban → contatos com a IA pausada) e refazer a jornada até o
-  card; trocar o segredo do webhook (apareceu em prints), reiniciar a VPS uma vez e instalar o backup automático
-  (seção 2.1).
+- 29/11/2026: `ANTHROPIC_API_KEY` trocada; segredo do webhook trocado (o antigo apareceu em prints); VPS reiniciada
+  uma vez; backup semanal e religar a sessão instalados (seção 2.1).
+- Pendências: acrescentar `message.sent` ao webhook e `MESSAGE_RETENTION_DAYS=60` no OpenWA (seção 2.1);
+  `CRON_SECRET` na Vercel; refazer a jornada completa da IA até o card com outro número.
