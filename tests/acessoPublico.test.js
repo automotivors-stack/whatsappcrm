@@ -54,8 +54,8 @@ test("sem senha, só as exceções explícitas abrem; todo o resto responde 401"
     }
   }
   assert.deepEqual(abertas.sort(), [
-    "GET /", "GET /api/auth/1", "GET /api/cron/limpeza", "GET /cadastro", "GET /cliente", "GET /entrar", "GET /esqueci-senha", "GET /redefinir-senha",
-    "HEAD /", "HEAD /cadastro", "HEAD /cliente", "HEAD /entrar", "HEAD /esqueci-senha", "HEAD /redefinir-senha",
+    "GET /", "GET /api/auth/1", "GET /api/cron/limpeza", "GET /cadastro", "GET /cliente", "GET /entrar", "GET /esqueci-senha", "GET /privacidade", "GET /redefinir-senha",
+    "HEAD /", "HEAD /cadastro", "HEAD /cliente", "HEAD /entrar", "HEAD /esqueci-senha", "HEAD /privacidade", "HEAD /redefinir-senha",
     "POST /api/auth/1", "POST /api/webhooks/whatsapp",
   ]);
 });
@@ -96,7 +96,15 @@ test("o matcher só deixa de fora os estáticos do build", () => {
   for (const c of ["/_next/static/chunks/a.js", "/_next/image", "/favicon.ico"]) assert.ok(!re.test(c), c);
 });
 
-test("política de privacidade em rascunho fica atrás da senha", async () => {
-  const { RASCUNHO } = await import("../content/privacidade.js");
-  if (RASCUNHO) assert.equal(proxy(req("GET", "/privacidade"))?.status, 401);
+test("política de privacidade: pública só fora do rascunho, e publicada sem marcadores pendentes", async () => {
+  const { RASCUNHO, SECOES } = await import("../content/privacidade.js");
+  if (RASCUNHO) {
+    assert.equal(proxy(req("GET", "/privacidade"))?.status, 401);
+  } else {
+    assert.equal(proxy(req("GET", "/privacidade")), undefined);
+    const texto = JSON.stringify(SECOES);
+    assert.doesNotMatch(texto, /\[(preencher|confirmar|revisar)[^\]]*\]/);
+    assert.match(texto, /Brooklyn Software House/);
+    assert.match(texto, /Rua Marau, 1615, Centro, Imbé\/RS, CEP 95625-000/);
+  }
 });

@@ -83,14 +83,16 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
   `RESEND_API_KEY` + `RESEND_FROM_EMAIL`; sem eles a tela oferece o WhatsApp (`tests/senha.test.js`)
 - `services/contatosPausados.js` + `app/api/contatos-pausados` + `components/ContatosPausados.jsx`: lista no Kanban os contatos
   com a IA pausada (inclusive sem card, ex.: IA falhou no início) e o botão "Reativar IA" do consultor
-- `content/privacidade.js` + `app/(site)/privacidade`: Política de Privacidade em RASCUNHO (marcadores [preencher]/[confirmar]);
-  enquanto `RASCUNHO = true` fica atrás da senha do painel (fora de `ROTAS_PUBLICAS`). Publicar só com o texto aprovado
+- `content/privacidade.js` + `app/(site)/privacidade`: Política de Privacidade **publicada** em 29/11/2026 (link no rodapé;
+  revisão de advogado pendente). Controladora: Brooklyn Software House (`content/empresa.js`: razão social, CNPJ, endereço).
+  `RASCUNHO = true` volta a fechá-la atrás da senha do painel. Mudou o que o sistema faz com dados → atualize o texto e
+  `ATUALIZADA_EM` (`tests/acessoPublico.test.js` barra marcadores [preencher]/[confirmar] na versão publicada)
 - `services/limpeza.js` + `app/api/cron/limpeza` + `vercel.json` (Cron diário, `CRON_SECRET`): limpeza de 60 dias aprovada em
   29/11/2026 (perdidos, diagnósticos e contas recusados, conversas sem card); cards ativos nunca saem; `npm run limpeza`
   simula (`tests/limpeza.test.js`). No OpenWA, `MESSAGE_RETENTION_DAYS=60` (`docs/deploy.md`, 2.1)
 - `scripts/vps/backup-openwa.sh` + `scripts/vps/religar-sessao.sh`: backup semanal da sessão do WhatsApp e religar a sessão no boot
   e depois do backup (o OpenWA não religa sozinho); instalação e restauração em `docs/deploy.md`, 2.1
-- `proxy.js` — usuário e senha (HTTP Basic) em tudo, menos a lista `ROTAS_PUBLICAS` (landing, webhook, telas do cliente e `/api/auth/`);
+- `proxy.js` — usuário e senha (HTTP Basic) em tudo, menos a lista `ROTAS_PUBLICAS` (landing, privacidade, webhook, telas do cliente, `/api/auth/` e o cron);
   `tests/acessoPublico.test.js` mapeia todas as rotas e falha se algo novo abrir sem autenticação
 - Landing pública: `app/(site)/page.jsx` + `components/landing/` (hero WebGL em `tunel.js`, GSAP/ScrollTrigger,
   modo estático para `prefers-reduced-motion` e sem JS). Não lê banco nem dados do CRM. Plano: `docs/landing.md`

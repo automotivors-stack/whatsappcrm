@@ -15,7 +15,13 @@ export default function RodapeLanding() {
         </div>
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs">
           <p>
-            {EMPRESA.nome} · CNPJ {EMPRESA.cnpj}
+            {EMPRESA.nome} · {EMPRESA.razaoSocial} · CNPJ {EMPRESA.cnpj} ·{" "}
+            <a
+              href="/privacidade"
+              className="font-semibold text-slate-200 underline underline-offset-4 hover:text-white focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ltb-blue-soft"
+            >
+              Política de Privacidade
+            </a>
           </p>
           <p>
             <span lang="en">Powered by </span>

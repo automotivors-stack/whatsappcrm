@@ -4,6 +4,8 @@
 // (falha fechada); as rotas públicas continuam abrindo.
 // tests/acessoPublico.test.js percorre todas as rotas do app e falha se alguma fora da lista abrir sem senha.
 
+import { RASCUNHO } from "./content/privacidade.js";
+
 /**
  * Únicas exceções, por caminho EXATO (ou prefixo, quando indicado) e método:
  *  - "/" (GET/HEAD): landing institucional; não lê banco nem dados do CRM.
@@ -13,6 +15,8 @@
  *  - "/cliente" (GET/HEAD): área do cliente; só mostra algo com a sessão do cliente (lib/auth.js), e só o card
  *    vinculado a ele pelo consultor (services/contasClientes.js). Sem sessão, manda para /entrar.
  *  - prefixo "/api/auth/" (GET/POST): rotas do Better Auth (cadastro, entrada, Google, sessão, saída).
+ *  - "/privacidade" (GET/HEAD): Política de Privacidade, texto fixo (content/privacidade.js); enquanto RASCUNHO = true,
+ *    exige a senha do painel.
  *  - "/api/cron/limpeza" (GET): limpeza diária pelo Cron da Vercel, protegida pelo CRON_SECRET (a rota confere).
  * Conta de cliente nunca abre o CRM: o restante continua exigindo a senha do consultor.
  */
@@ -25,6 +29,7 @@ export const ROTAS_PUBLICAS = [
   { caminho: "/esqueci-senha", metodos: ["GET", "HEAD"] },
   { caminho: "/redefinir-senha", metodos: ["GET", "HEAD"] },
   { prefixo: "/api/auth/", metodos: ["GET", "POST"] },
+  ...(RASCUNHO ? [] : [{ caminho: "/privacidade", metodos: ["GET", "HEAD"] }]),
   { caminho: "/api/cron/limpeza", metodos: ["GET"] },
 ];
 

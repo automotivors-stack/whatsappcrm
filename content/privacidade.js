@@ -1,21 +1,20 @@
-// Política de Privacidade: RASCUNHO para revisão do consultor (e, de preferência, de um advogado).
-// O texto descreve o que o sistema de fato faz hoje; o que depende de decisão da empresa está marcado [preencher] ou
-// [confirmar]. Enquanto RASCUNHO = true, a página /privacidade fica atrás da senha do painel (não está em
-// ROTAS_PUBLICAS no proxy.js) e mostra a faixa de rascunho. Para publicar: revisar, trocar os marcadores, pôr
-// RASCUNHO = false, liberar "/privacidade" no proxy.js (e no teste de acesso público) e linkar no rodapé.
+// Política de Privacidade, publicada em 29/11/2026 por decisão do consultor (revisão de advogado pendente; ajustes
+// viram nova versão com nova data em ATUALIZADA_EM). O texto descreve o que o sistema de fato faz hoje: mudou o
+// sistema (dados, fornecedores, prazos), atualize aqui. Página pública: "/privacidade" está em ROTAS_PUBLICAS (proxy.js).
+// RASCUNHO = true volta a fechá-la atrás da senha do painel e mostra a faixa de rascunho.
 
 import { EMPRESA } from "./empresa.js";
 
-export const RASCUNHO = true;
-export const ATUALIZADA_EM = "28/11/2026";
+export const RASCUNHO = false;
+export const ATUALIZADA_EM = "29/11/2026";
 
 /** Cada seção: { titulo, paragrafos?: string[], itens?: string[] } */
 export const SECOES = [
   {
     titulo: "1. Quem somos",
     paragrafos: [
-      `Esta política explica como a ${EMPRESA.nome}, CNPJ ${EMPRESA.cnpj}, trata os dados pessoais de quem visita o site, conversa com a gente pelo WhatsApp ou usa a área do cliente. Para fins da Lei Geral de Proteção de Dados (Lei 13.709/2018, LGPD), a ${EMPRESA.nome} é a controladora desses dados.`,
-      "Endereço: [preencher]. Contato do encarregado de dados (DPO): contato@alexandretheofilo.com.br.",
+      `Esta política explica como a ${EMPRESA.nome}, marca da ${EMPRESA.razaoSocial}, CNPJ ${EMPRESA.cnpj}, trata os dados pessoais de quem visita o site, conversa com a gente pelo WhatsApp ou usa a área do cliente. Para fins da Lei Geral de Proteção de Dados (Lei 13.709/2018, LGPD), a ${EMPRESA.razaoSocial} é a controladora desses dados.`,
+      `Endereço: ${EMPRESA.endereco}. Contato do encarregado de dados (DPO): contato@alexandretheofilo.com.br.`,
     ],
   },
   {
@@ -52,7 +51,7 @@ export const SECOES = [
       "Locaweb (servidor que mantém a conexão com o WhatsApp) e WhatsApp/Meta (entrega das mensagens).",
       "Anthropic (processamento da conversa pela IA, como descrito no item 4).",
       "Google, só se você escolher entrar com a conta Google.",
-      "Resend (envio de e-mails), quando usamos e-mail para falar com você. [confirmar quando o e-mail estiver ativo]",
+      "Resend (envio de e-mails), quando usamos e-mail para falar com você.",
       "Instituições de pagamento parceiras, só se você decidir seguir com a contratação, e apenas os dados necessários para a emissão da cobrança.",
       "Autoridades públicas, quando a lei exigir.",
     ],
@@ -60,13 +59,13 @@ export const SECOES = [
   {
     titulo: "6. Transferência internacional",
     paragrafos: [
-      "Alguns desses fornecedores guardam ou processam dados fora do Brasil, principalmente nos Estados Unidos (hospedagem, banco de dados e IA). Nesses casos, adotamos as garantias previstas na LGPD para transferência internacional. [revisar com advogado]",
+      "Alguns desses fornecedores guardam ou processam dados fora do Brasil, principalmente nos Estados Unidos (hospedagem, banco de dados e IA). Nesses casos, adotamos as garantias previstas na LGPD para transferência internacional.",
     ],
   },
   {
     titulo: "7. Bases legais",
     paragrafos: [
-      "Tratamos os dados com base em procedimentos preliminares a um contrato que você pediu (o diagnóstico e a proposta), no nosso legítimo interesse (segurança e melhoria do atendimento) e, quando for o caso, no seu consentimento. [revisar com advogado]",
+      "Tratamos os dados com base em procedimentos preliminares a um contrato que você pediu (o diagnóstico e a proposta), no nosso legítimo interesse (segurança e melhoria do atendimento) e, quando for o caso, no seu consentimento.",
     ],
   },
   {
