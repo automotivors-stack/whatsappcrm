@@ -22,7 +22,8 @@ trap 'docker compose start >/dev/null; /usr/local/bin/religar-sessao.sh' EXIT
 ORIGEM=$(docker volume inspect -f '{{.Mountpoint}}' "$VOLUME")
 tar czf "$ARQUIVO" -C "$ORIGEM" \
   --exclude='Cache' --exclude='Code Cache' --exclude='GPUCache' --exclude='GrShaderCache' \
-  --exclude='DawnCache' --exclude='ShaderCache' --exclude='CacheStorage' --exclude='ScriptCache' .
+  --exclude='DawnCache' --exclude='DawnWebGPUCache' --exclude='DawnGraphiteCache' --exclude='ShaderCache' \
+  --exclude='CacheStorage' --exclude='ScriptCache' .
 # Atenção: não excluir *.log: o banco da sessão (LevelDB do IndexedDB/Local Storage) grava em arquivos 000NNN.log.
 chmod 600 "$ARQUIVO"
 
