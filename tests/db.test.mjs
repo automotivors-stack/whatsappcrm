@@ -32,7 +32,7 @@ test("cria as 5 tabelas com as colunas exatas", async () => {
 
 test("migração é idempotente", async () => {
   const db = novoBanco();
-  assert.equal((await migrar(db)).length, 11);
+  assert.equal((await migrar(db)).length, 12);
   assert.equal((await migrar(db)).length, 0);
 });
 

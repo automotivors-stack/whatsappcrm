@@ -75,6 +75,9 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
   resumo por fase com "chegaram" e conversão da fase (chegaram nela ÷ chegaram na anterior; perdidos contam até a fase em
   que pararam) e painel de perdas por motivo. Perdidos ficam fora da carteira e da operação (`tests/perdas.test.js`)
 - Link da proposta: `oportunidades.link_proposta` (migração 11), só http(s), editável no bloco "Proposta" da ficha
+- Agenda do card (caminho simples, 29/11/2026): `lib/agenda.js` + `services/compromissos.js` + `components/AgendaCard.jsx`
+  (migração 12, tabela `compromissos`). Consultor digita no horário de Brasília, guardamos em UTC; botão "Google Agenda"
+  (link preenchido) e arquivo `.ics` (`/api/compromissos/[id]/ics`). Sem sincronização de volta (`tests/agenda.test.js`)
 - `services/contatosPausados.js` + `app/api/contatos-pausados` + `components/ContatosPausados.jsx`: lista no Kanban os contatos
   com a IA pausada (inclusive sem card, ex.: IA falhou no início) e o botão "Reativar IA" do consultor
 - `content/privacidade.js` + `app/(site)/privacidade`: Política de Privacidade em RASCUNHO (marcadores [preencher]/[confirmar]);

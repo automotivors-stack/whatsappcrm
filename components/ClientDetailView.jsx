@@ -12,6 +12,7 @@ import { normalizarTelefoneBR } from "../lib/telefone.js";
 import { buscarDossie, patchLead, reabrirPerdido } from "../lib/apiLeads.js";
 import { rotuloMotivo } from "../lib/motivosPerda.js";
 import MarcarPerdido from "./MarcarPerdido.jsx";
+import AgendaCard from "./AgendaCard.jsx";
 import { htmlParaTexto } from "../lib/proposta.js";
 import PainelComunicacaoCliente from "./PainelComunicacaoCliente.jsx";
 
@@ -522,6 +523,8 @@ export default function ClientDetailView({ leadId, faseDesejada, onFechar, onAtu
                   )}
                 </div>
               </Bloco>
+
+              <AgendaCard lead={lead} />
 
               <Bloco
                 titulo="Observações"
