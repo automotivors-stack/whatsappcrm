@@ -217,6 +217,15 @@ export async function semear(db) {
     });
     ids[l.n] = Number(rows[0].id);
   }
+  // Próximo contato de exemplo, para o Kanban mostrar as quatro cores: um atrasado, um sem data, os demais agendados.
+  const PROXIMO_DEMO = { 1: "+2 days", 2: "+1 days", 3: "-1 days", 4: null, 5: "+3 days", 6: "+5 days", 7: "+7 days", 8: "+10 days" };
+  await db.batch(
+    LEADS_DEMO.map((l) => ({
+      sql: "UPDATE oportunidades SET proximo_contato_em = CASE WHEN ? IS NULL THEN NULL ELSE datetime('now', ?) END WHERE id = ?",
+      args: [PROXIMO_DEMO[l.n] ?? null, PROXIMO_DEMO[l.n] ?? null, ids[l.n]],
+    })),
+    "write",
+  );
 
   await db.batch(
     INTERACOES_DEMO.map(([n, tipo, mensagem, assunto, status], i) => ({

@@ -137,6 +137,8 @@ test("decidirConta: validações e recusa encerra as sessões", async () => {
   assert.equal((await listarContas(db))[0].status_acesso, "recusado");
 });
 
-test("toda fase do Kanban tem texto para o cliente", () => {
+test("toda fase do Kanban tem texto para o cliente; fora do funil o texto é neutro", () => {
   for (const f of FASES) assert.ok(FASES_CLIENTE[f.id], f.id);
+  assert.equal(FASES_CLIENTE["Sem perfil"], "Atendimento encerrado");
+  assert.equal(FASES_CLIENTE["Pipeline futuro"], "Atendimento em pausa");
 });

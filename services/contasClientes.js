@@ -3,7 +3,7 @@
 // fase em linguagem de cliente e as mensagens que já recebeu. Nunca custo, spread, margem,
 // precificação, fornecedor ou o dossiê da IA.
 
-import { FASES } from "../lib/kanban.js";
+import { FASE_PIPELINE_FUTURO, FASE_SEM_PERFIL, NOMES_FUNIL, foraDoFunil } from "../lib/kanban.js";
 import { htmlParaTexto } from "../lib/proposta.js";
 import { chatIdDoTelefone, mascarar } from "../lib/telefone.js";
 import { ErroLeads, validarId } from "./leads.js";
@@ -17,6 +17,9 @@ export const FASES_CLIENTE = {
   Aprovado: "Conta aprovada",
   Operando: "Operação iniciada",
   "Operando dentro das expectativas": "Operação em andamento",
+  // Fora do funil: texto neutro (o cliente nunca vê "sem perfil").
+  [FASE_PIPELINE_FUTURO]: "Atendimento em pausa",
+  [FASE_SEM_PERFIL]: "Atendimento encerrado",
 };
 
 const COLUNAS_CONTA = `id, name AS nome, email, telefone, empresa, status_acesso, oportunidade_id, "createdAt" AS criado_em, decidido_em`;
@@ -104,18 +107,19 @@ export async function dadosAreaCliente(db, usuarioId) {
   if (conta.status_acesso !== "liberado" || !conta.oportunidade_id) return { conta, andamento: null, mensagens: [] };
 
   const o = await db.execute({
-    sql: "SELECT nome_ou_razao_social, status_kanban FROM oportunidades WHERE id = ?",
+    sql: "SELECT nome_ou_razao_social, status_kanban, fase_ao_sair FROM oportunidades WHERE id = ?",
     args: [conta.oportunidade_id],
   });
   if (!o.rows.length) return { conta, andamento: null, mensagens: [] };
   const fase = o.rows[0].status_kanban;
-  const indice = FASES.findIndex((f) => f.id === fase);
+  // Fora do funil, a barra de etapas fica na fase em que o card estava ao sair.
+  const faseNaBarra = foraDoFunil(fase) ? o.rows[0].fase_ao_sair ?? NOMES_FUNIL[0] : fase;
   const andamento = {
     empresa: o.rows[0].nome_ou_razao_social ?? conta.empresa,
     fase: FASES_CLIENTE[fase] ?? "Em andamento",
-    etapa: indice + 1,
-    total: FASES.length,
-    etapas: FASES.map((f) => FASES_CLIENTE[f.id]),
+    etapa: Math.max(0, NOMES_FUNIL.indexOf(faseNaBarra)) + 1,
+    total: NOMES_FUNIL.length,
+    etapas: NOMES_FUNIL.map((f) => FASES_CLIENTE[f]),
   };
 
   // Só o que de fato chegou ao cliente (status 'sucesso'). E-mail vira texto puro.

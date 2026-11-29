@@ -13,12 +13,12 @@ import { lerDecimal } from "../lib/formato.js";
 import { atualizarLead, listarLeads, obterDossie } from "../services/leads.js";
 import { proxy } from "../proxy.js";
 
-test("as 7 fases oficiais, na ordem", () => {
+test("as 9 fases, na ordem: 7 do funil + Pipeline futuro e Sem perfil", () => {
   assert.deepEqual(NOMES_FASES, [
     "Contato Recebido", "Interessado", "Avançado", "Conta em Análise",
-    "Aprovado", "Operando", "Operando dentro das expectativas",
+    "Aprovado", "Operando", "Operando dentro das expectativas", "Pipeline futuro", "Sem perfil",
   ]);
-  assert.deepEqual(NOMES_FASES.map(exigeFornecedor), [false, false, false, false, true, true, true]);
+  assert.deepEqual(NOMES_FASES.map(exigeFornecedor), [false, false, false, false, true, true, true, false, false]);
 });
 
 // Cada linha: [id, percentual, fixo] exatamente como no comando da Fase 2.
@@ -107,6 +107,8 @@ beforeEach(async () => {
   await db.execute(`INSERT INTO oportunidades (id, phone_number, nome_ou_razao_social) VALUES
     (1, '5521977776666', 'Loja A'), (2, '5521977776666', 'Loja B'), (3, '5521977776666', 'Loja C')`);
   await db.execute("UPDATE oportunidades SET status_kanban = 'Aprovado', fornecedor_operacao = 'Kluubpay' WHERE id = 3");
+  // Mudança de fase exige próximo contato no futuro (regra de 29/11/2026, testada em tests/proximoContato.test.js).
+  await db.execute("UPDATE oportunidades SET proximo_contato_em = datetime('now', '+2 days') WHERE true");
 });
 afterEach(() => { db.close(); rmSync(pasta, { recursive: true, force: true }); });
 

@@ -18,11 +18,22 @@ beforeEach(async () => {
 });
 afterEach(() => { db.close(); rmSync(pasta, { recursive: true, force: true }); });
 
-const BASE = { empresa: "[EXEMPLO] Loja Azul", nome_contato: "[EXEMPLO] Bruno", telefone: "(11) 97777-6666" };
+// Próximo contato daqui a 30 dias, às 10:00 de Brasília (o campo aceita até 3 anos à frente).
+const daqui30 = new Date(Date.now() + 30 * 86_400_000);
+const DATA_FUTURA = `${new Date(daqui30.getTime() - 3 * 3_600_000).toISOString().slice(0, 10)}T10:00`;
+const BASE = {
+  empresa: "[EXEMPLO] Loja Azul", nome_contato: "[EXEMPLO] Bruno", telefone: "(11) 97777-6666",
+  proximo_contato_em: DATA_FUTURA,
+};
 
-test("validação: obrigatórios são empresa, contato e telefone; resto opcional", () => {
+test("validação: obrigatórios são empresa, contato, telefone e próximo contato; resto opcional", () => {
   const r = validarLeadManual({});
-  assert.deepEqual(Object.keys(r.erros).sort(), ["empresa", "nome_contato", "telefone"]);
+  assert.deepEqual(Object.keys(r.erros).sort(), ["empresa", "nome_contato", "proximo_contato_em", "telefone"]);
+  assert.match(validarLeadManual({ ...BASE, proximo_contato_em: "2020-01-01T10:00" }).erros.proximo_contato_em, /futuros/);
+  assert.ok(validarLeadManual({ ...BASE, transacoes_dia: "-3" }).erros.transacoes_dia);
+  assert.equal(validarLeadManual({ ...BASE, transacoes_dia: "1.200" }).dados.transacoes_dia, 1200);
+  assert.equal(validarLeadManual(BASE).dados.proximo_contato_em, `${DATA_FUTURA.slice(0, 10)} 13:00:00`); // Brasília → UTC
+  assert.match(validarLeadManual({ ...BASE, proximo_contato_em: "2099-12-01T10:00" }).erros.proximo_contato_em, /distante/);
   assert.ok(validarLeadManual(BASE).dados);
   assert.ok(validarLeadManual({ ...BASE, email: "x" }).erros.email);
   assert.ok(validarLeadManual({ ...BASE, metodos_pagamento: ["Dinheiro"] }).erros.metodos_pagamento);

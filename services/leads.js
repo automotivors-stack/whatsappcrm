@@ -1,7 +1,9 @@
 // Leitura e atualização dos cards do Kanban (tabela `oportunidades`).
 // As regras ficam aqui, no servidor: a tela só repete as mesmas checagens para dar retorno rápido.
 
-import { NOMES_FASES, exigeFornecedor } from "../lib/kanban.js";
+import { NOMES_FASES, exigeFornecedor, exigeProximoContato, foraDoFunil } from "../lib/kanban.js";
+import { lerProximoContato } from "../lib/proximoContato.js";
+import { doBanco } from "../lib/agenda.js";
 import { FORNECEDORES } from "../lib/custosParceiros.js";
 import { ErroPrecificacao, montarPrecificacao } from "../lib/precificacao.js";
 import { MENSAGEM_LIMITE, limparTexto } from "../lib/textoLivre.js";
@@ -18,8 +20,16 @@ export class ErroLeads extends Error {
 export const FILTRO_SEM_PARCEIRO = "sem_parceiro";
 const CAMPOS_EDITAVEIS = [
   "status_kanban", "fornecedor_operacao", "dados_precificacao", "volume_real_mes", "med_real_mes", "lucro_real_mes",
-  "status_relacionamento", "observacoes", "link_proposta",
+  "status_relacionamento", "observacoes", "link_proposta", "proximo_contato_em", "transacoes_dia",
 ];
+
+/** Transações por dia: inteiro de 0 a 10 milhões; vazio apaga. */
+export function lerTransacoesDia(valor) {
+  if (valor === null || valor === undefined || valor === "") return null;
+  const n = typeof valor === "number" ? valor : Number(String(valor).replace(/\./g, "").trim());
+  if (!Number.isInteger(n) || n < 0 || n > 10_000_000) throw new ErroLeads("Transações por dia precisa ser um número inteiro.", 400);
+  return n;
+}
 
 /** Link da proposta: só http(s), até 2.000 caracteres; vazio apaga. */
 export function validarLinkProposta(valor) {
@@ -42,7 +52,7 @@ export const MODO_IA = "ia_ativa";
 const MODOS_BOT = [MODO_HUMANO, MODO_IA];
 
 // O card traz junto o modo do bot do contato (status_relacionamento fica em `contatos`).
-const SELECT_LEAD = `SELECT o.*, c.status_relacionamento, c.origem, c.dados_site
+const SELECT_LEAD = `SELECT o.*, c.status_relacionamento, c.origem, c.dados_site, c.nome AS nome_perfil
   FROM oportunidades o LEFT JOIN contatos c ON c.phone_number = o.phone_number`;
 
 function paraObjeto(linha) {
@@ -226,7 +236,8 @@ export async function atualizarLead(db, entrada) {
   const tx = await db.transaction("write");
   try {
     const { rows } = await tx.execute({
-      sql: "SELECT status_kanban, fornecedor_operacao, dados_precificacao, phone_number FROM oportunidades WHERE id = ?",
+      sql: `SELECT status_kanban, fornecedor_operacao, dados_precificacao, phone_number, proximo_contato_em, perdido_em
+            FROM oportunidades WHERE id = ?`,
       args: [id],
     });
     if (!rows.length) throw new ErroLeads("Oportunidade não encontrada", 404);
@@ -243,6 +254,20 @@ export async function atualizarLead(db, entrada) {
       throw new ErroLeads(`Para mover para "${status}", selecione o fornecedor (${FORNECEDORES.join(" ou ")}).`, 400);
     }
 
+    // Próximo contato: data nova sempre no futuro; nenhum card muda de fase sem data e horário futuros
+    // (exceto para "Sem perfil"). Decisão do consultor, 29/11/2026.
+    let proximo = atual.proximo_contato_em;
+    if (tem("proximo_contato_em")) {
+      const r = lerProximoContato(entrada.proximo_contato_em);
+      if (r.erro) throw new ErroLeads(r.erro, 400);
+      proximo = r.valor;
+    }
+    const mudouFase = status !== atual.status_kanban;
+    if (mudouFase && atual.perdido_em) throw new ErroLeads("Cliente perdido: reabra o card antes de mudar a fase.", 400);
+    if (mudouFase && exigeProximoContato(status) && (!proximo || doBanco(proximo).getTime() <= Date.now())) {
+      throw new ErroLeads(`Para mover para "${status}", defina a data e o horário do próximo contato (no futuro).`, 400);
+    }
+
     let precificacao = atual.dados_precificacao;
     if (tem("dados_precificacao")) {
       precificacao = entrada.dados_precificacao === null
@@ -252,8 +277,22 @@ export async function atualizarLead(db, entrada) {
       precificacao = null;
     }
 
-    const sets = ["status_kanban = ?", "fornecedor_operacao = ?", "dados_precificacao = ?"];
-    const args = [status, fornecedor, precificacao];
+    const sets = ["status_kanban = ?", "fornecedor_operacao = ?", "dados_precificacao = ?", "proximo_contato_em = ?"];
+    const args = [status, fornecedor, precificacao, proximo];
+    if (mudouFase) {
+      sets.push("fase_alterada_em = CURRENT_TIMESTAMP");
+      // Fase do funil em que o card estava ao sair para "Pipeline futuro"/"Sem perfil" (o Dashboard conta até ela).
+      // Entre as duas fases de fora do funil, a fase guardada continua a mesma.
+      if (!foraDoFunil(status)) sets.push("fase_ao_sair = NULL");
+      else if (!foraDoFunil(atual.status_kanban)) {
+        sets.push("fase_ao_sair = ?");
+        args.push(atual.status_kanban);
+      }
+    }
+    if (tem("transacoes_dia")) {
+      sets.push("transacoes_dia = ?");
+      args.push(lerTransacoesDia(entrada.transacoes_dia));
+    }
     if (tem("volume_real_mes")) {
       sets.push("volume_real_mes = ?");
       args.push(numeroNaoNegativo(entrada.volume_real_mes, "Volume real do mês"));

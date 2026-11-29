@@ -6,7 +6,8 @@
 
 import { MENSAGEM_LIMITE, limparTexto } from "../lib/textoLivre.js";
 import { normalizarTelefoneBR } from "../lib/telefone.js";
-import { ErroLeads, MODO_HUMANO } from "./leads.js";
+import { ErroLeads, MODO_HUMANO, lerTransacoesDia } from "./leads.js";
+import { lerProximoContato } from "../lib/proximoContato.js";
 
 export const METODOS_PAGAMENTO = ["Pix", "Pix automático", "Cartão de crédito", "Boleto", "Saque em cripto"];
 export const TIPOS_PESSOA = ["PJ", "PF"];
@@ -25,11 +26,12 @@ const TEXTOS = {
 };
 
 /**
- * Valida e normaliza o formulário. Obrigatórios: empresa, nome do contato e telefone; o resto é opcional
+ * Valida e normaliza o formulário. Obrigatórios: empresa, nome do contato, telefone e próximo contato (data e
+ * horário futuros, decisão do consultor em 29/11/2026); o resto é opcional
  * (o consultor completa depois, se quiser).
  * @returns {{ dados: object } | { erros: Record<string,string> }}
  */
-export function validarLeadManual(entrada) {
+export function validarLeadManual(entrada, agora = new Date()) {
   if (!entrada || typeof entrada !== "object") return { erros: { geral: "Formulário inválido." } };
   const erros = {};
   const dados = {};
@@ -60,13 +62,22 @@ export function validarLeadManual(entrada) {
 
   dados.observacoes = limparTexto(entrada.observacoes, MENSAGEM_LIMITE, { manterLinhas: true }) || null;
 
+  const proximo = lerProximoContato(entrada.proximo_contato_em, agora);
+  if (proximo.erro) erros.proximo_contato_em = proximo.erro;
+  else dados.proximo_contato_em = proximo.valor;
+  try {
+    dados.transacoes_dia = lerTransacoesDia(entrada.transacoes_dia);
+  } catch (e) {
+    erros.transacoes_dia = e.message;
+  }
+
   return Object.keys(erros).length ? { erros } : { dados };
 }
 
 const COLUNAS = [
   "nome_ou_razao_social", "nome_contato", "email_contato", "descricao_negocio", "volume_mensal", "ticket_medio",
   "metodos_pagamento", "tipo_pessoa", "onde_opera_hoje", "taxas_atuais", "limite_por_venda", "limite_saque_diario",
-  "tipo_integracao", "observacoes",
+  "tipo_integracao", "observacoes", "proximo_contato_em", "transacoes_dia",
 ];
 
 /** Cria contato (se não existir) e card em "Contato Recebido". @returns {Promise<{ id: number }>} */

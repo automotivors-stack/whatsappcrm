@@ -62,7 +62,7 @@ test("simulação conta e não apaga nada", async () => {
 test("apaga perdidos antigos, recusados antigos e conversas sem card antigas; mantém o resto", async () => {
   const r = await limparDadosAntigos(db);
   assert.deepEqual(r.itens, {
-    agenda_de_perdidos: 1, interacoes_de_perdidos: 1, contas_desvinculadas: 1, diagnosticos_de_perdidos: 1, cards_perdidos: 1,
+    agenda_de_perdidos: 1, interacoes_de_perdidos: 1, historico_de_perdidos: 0, contas_desvinculadas: 1, diagnosticos_de_perdidos: 1, cards_perdidos: 1,
     diagnosticos_recusados: 1, sessoes_recusadas: 1, logins_recusados: 1, contas_recusadas: 1,
     // 02 (o card perdido saiu nesta mesma limpeza), 04 e 07 (diagnóstico recusado saiu antes)
     mensagens_sem_card: 3, contatos_sem_card: 3, eventos_webhook: 1,
