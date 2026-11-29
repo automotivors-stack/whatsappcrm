@@ -10,10 +10,15 @@ import ClientDetailView, { BadgeFornecedor } from "../../../components/ClientDet
 import AprovacoesPendentes from "../../../components/AprovacoesPendentes.jsx";
 
 const PERIODOS = [
-  ["mes", "Este mês"],
-  ["90d", "Últimos 90 dias"],
-  ["tudo", "Desde o início"],
+  ["mes", "Mês atual"],
+  ["60d", "60 dias"],
+  ["90d", "90 dias"],
+  ["120d", "120 dias"],
+  ["personalizado", "Personalizado"],
 ];
+
+const hojeISO = () => new Date().toLocaleDateString("sv-SE"); // AAAA-MM-DD no fuso do navegador
+const inicioMesISO = () => `${hojeISO().slice(0, 8)}01`;
 
 // Cores por entidade (validadas): sempre acompanhadas do nome escrito ao lado.
 const COR_PARCEIRO = { [PUSHIN_PAY]: "#1baf7a", [KLUUBPAY]: "#2a78d6", null: "#a3a29b" };
@@ -69,21 +74,64 @@ function MedidorMeta({ progresso }) {
   );
 }
 
-function Funil({ funil }) {
-  const maior = Math.max(1, ...funil.fases.map((f) => f.quantidade));
+function ResumoFases({ fases, periodo }) {
+  const maior = Math.max(1, ...fases.map((f) => f.chegaram));
   return (
     <section className="rounded-lg border border-slate-200 bg-white p-4">
-      <h2 className="text-sm font-semibold text-slate-800">Leads por fase</h2>
-      <p className="text-xs text-slate-500">Leads que entraram no CRM no período, pela fase atual.</p>
-      <ol className="mt-3 flex flex-col gap-2">
-        {funil.fases.map((f, i) => (
-          <li key={f.fase} className="grid grid-cols-[minmax(0,11rem)_1fr_2.5rem] items-center gap-2 text-sm" title={`${f.fase}: ${f.quantidade}`}>
-            <span className="truncate text-slate-700">{i + 1}. {f.fase}</span>
-            <span className="h-3 rounded-r" style={{ width: f.quantidade ? `${(f.quantidade / maior) * 100}%` : "0", minWidth: f.quantidade ? 4 : 0, background: COR_FUNIL }} />
-            <span className="text-right tabular-nums text-slate-900">{f.quantidade}</span>
+      <h2 className="text-sm font-semibold text-slate-800">Resumo por fase e conversão · {periodo.toLowerCase()}</h2>
+      <p className="text-xs text-slate-500">
+        Cards que entraram no período. “Chegaram” conta quem alcançou a fase ou passou dela (perdidos contam até a fase em
+        que pararam). Conversão da fase = chegaram nela ÷ chegaram na fase anterior.
+      </p>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full min-w-[40rem] text-sm">
+          <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
+            <tr>
+              <th className="py-2 pr-2 font-medium">Fase</th>
+              <th className="px-2 py-2 font-medium">Chegaram</th>
+              <th className="px-2 py-2 text-right font-medium">No momento</th>
+              <th className="px-2 py-2 text-right font-medium">Perdidos aqui</th>
+              <th className="py-2 pl-2 text-right font-medium">Conversão da fase</th>
+            </tr>
+          </thead>
+          <tbody>
+            {fases.map((f, i) => (
+              <tr key={f.fase} className="border-t border-slate-100">
+                <td className="py-2 pr-2 text-slate-800">{i + 1}. {f.fase}</td>
+                <td className="px-2 py-2">
+                  <div className="flex items-center gap-2">
+                    <span className="h-2.5 rounded-r" style={{ width: f.chegaram ? `${(f.chegaram / maior) * 8}rem` : 0, minWidth: f.chegaram ? 4 : 0, background: COR_FUNIL }} aria-hidden="true" />
+                    <span className="tabular-nums text-slate-900">{f.chegaram}</span>
+                  </div>
+                </td>
+                <td className="px-2 py-2 text-right tabular-nums text-slate-900">{f.ativos}</td>
+                <td className="px-2 py-2 text-right tabular-nums text-slate-700">{f.perdidos || "—"}</td>
+                <td className="py-2 pl-2 text-right tabular-nums font-medium text-slate-900">{i === 0 ? "entrada" : porcento(f.conversao)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function Perdas({ perdas, periodo }) {
+  const maior = Math.max(1, ...perdas.motivos.map((m) => m.quantidade));
+  return (
+    <section className="rounded-lg border border-slate-200 bg-white p-4">
+      <h2 className="text-sm font-semibold text-slate-800">Clientes perdidos · {periodo.toLowerCase()}</h2>
+      <p className="text-xs text-slate-500">Marcados como perdidos no período. Um cliente pode ter mais de um motivo.</p>
+      <p className="mt-3 text-2xl font-semibold tabular-nums text-slate-900">{perdas.total}</p>
+      <ul className="mt-3 flex flex-col gap-2">
+        {perdas.motivos.map((m) => (
+          <li key={m.id} className="grid grid-cols-[minmax(0,14rem)_1fr_2rem] items-center gap-2 text-sm">
+            <span className="text-slate-700">{m.rotulo}</span>
+            <span className="h-2.5 rounded-r bg-slate-400" style={{ width: m.quantidade ? `${(m.quantidade / maior) * 100}%` : 0, minWidth: m.quantidade ? 4 : 0 }} aria-hidden="true" />
+            <span className="text-right tabular-nums text-slate-900">{m.quantidade}</span>
           </li>
         ))}
-      </ol>
+      </ul>
     </section>
   );
 }
@@ -224,18 +272,21 @@ function Auditoria({ contas, alertas, abrir }) {
 
 export default function DashboardPage() {
   const [periodo, setPeriodo] = useState("mes");
+  const [datas, setDatas] = useState({ de: inicioMesISO(), ate: hojeISO() });
+  const [datasAplicadas, setDatasAplicadas] = useState(null);
   const [dados, setDados] = useState(null);
   const [erro, setErro] = useState(null);
   const [aberto, setAberto] = useState(null);
 
   const carregar = useCallback(async () => {
     try {
-      setDados(await buscarMetricas(periodo));
+      if (periodo === "personalizado" && !datasAplicadas) return;
+      setDados(await buscarMetricas(periodo, datasAplicadas?.de, datasAplicadas?.ate));
       setErro(null);
     } catch (e) {
       setErro(e.message);
     }
-  }, [periodo]);
+  }, [periodo, datasAplicadas]);
 
   useEffect(() => {
     carregar();
@@ -263,6 +314,22 @@ export default function DashboardPage() {
             </button>
           ))}
         </div>
+        {periodo === "personalizado" && (
+          <form
+            className="flex w-full flex-wrap items-end justify-end gap-2"
+            onSubmit={(e) => { e.preventDefault(); setDatasAplicadas({ ...datas }); }}
+          >
+            <label className="text-sm text-slate-700">
+              De
+              <input type="date" required value={datas.de} max={datas.ate} onChange={(e) => setDatas((d) => ({ ...d, de: e.target.value }))} className="ml-2 rounded-md border border-slate-300 px-2 py-1" />
+            </label>
+            <label className="text-sm text-slate-700">
+              Até
+              <input type="date" required value={datas.ate} min={datas.de} onChange={(e) => setDatas((d) => ({ ...d, ate: e.target.value }))} className="ml-2 rounded-md border border-slate-300 px-2 py-1" />
+            </label>
+            <button type="submit" className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">Aplicar</button>
+          </form>
+        )}
       </header>
 
       <AprovacoesPendentes onDecidido={carregar} />
@@ -300,9 +367,11 @@ export default function DashboardPage() {
             />
           </div>
 
+          <ResumoFases fases={dados.fases} periodo={dados.periodo.rotulo} />
+
           <div className="grid gap-3 lg:grid-cols-2">
-            <Funil funil={dados.funil} />
             <Parceiros carteira={dados.carteira} />
+            <Perdas perdas={dados.perdas} periodo={dados.periodo.rotulo} />
           </div>
 
           <Auditoria contas={dados.contas} alertas={dados.alertas_med.length} abrir={setAberto} />
@@ -318,6 +387,7 @@ export default function DashboardPage() {
             carregar(); // o consultor pode ter lançado volume, MED ou lucro
           }}
           onAtualizado={() => {}}
+          onMudouPerda={carregar}
         />
       )}
     </main>

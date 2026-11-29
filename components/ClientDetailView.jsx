@@ -9,7 +9,9 @@ import { FORNECEDORES, KLUUBPAY, PUSHIN_PAY, VERSAO_TABELA_CUSTOS, itemDeCusto, 
 import { linhasDaMesa } from "../lib/precificacao.js";
 import { comSinal, dataHora, dinheiro, lerDecimal, paraCampo, percentual } from "../lib/formato.js";
 import { normalizarTelefoneBR } from "../lib/telefone.js";
-import { buscarDossie, patchLead } from "../lib/apiLeads.js";
+import { buscarDossie, patchLead, reabrirPerdido } from "../lib/apiLeads.js";
+import { rotuloMotivo } from "../lib/motivosPerda.js";
+import MarcarPerdido from "./MarcarPerdido.jsx";
 import { htmlParaTexto } from "../lib/proposta.js";
 import PainelComunicacaoCliente from "./PainelComunicacaoCliente.jsx";
 
@@ -101,8 +103,10 @@ function TextoSpread({ spread, moeda }) {
   );
 }
 
-export default function ClientDetailView({ leadId, faseDesejada, onFechar, onAtualizado }) {
+/** onMudouPerda: chamado depois de marcar como perdido ou reabrir (a tela recarrega a lista). */
+export default function ClientDetailView({ leadId, faseDesejada, onFechar, onAtualizado, onMudouPerda }) {
   const [lead, setLead] = useState(null);
+  const [perdendo, setPerdendo] = useState(false);
   const [interacoes, setInteracoes] = useState([]);
   const [mensagens, setMensagens] = useState([]);
   const [erro, setErro] = useState(null);
@@ -335,11 +339,51 @@ export default function ClientDetailView({ leadId, faseDesejada, onFechar, onAtu
                       WhatsApp
                     </a>
                   )}
+                  {!lead.perdido_em && (
+                    <button type="button" onClick={() => setPerdendo(true)} className="rounded-md border border-red-300 bg-white px-3 py-1.5 text-sm font-medium text-red-800 hover:bg-red-50">
+                      Marcar como perdido
+                    </button>
+                  )}
                   <button type="button" onClick={onFechar} className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">
                     Fechar
                   </button>
                 </div>
               </div>
+
+              {perdendo && (
+                <MarcarPerdido
+                  lead={lead}
+                  onFechar={() => setPerdendo(false)}
+                  onFeito={() => { setPerdendo(false); onMudouPerda?.(); onFechar(); }}
+                />
+              )}
+              {lead.perdido_em && (
+                <div role="status" className="mt-3 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold">
+                      ✕ Cliente perdido em {dataHora(lead.perdido_em)}{lead.fase_ao_perder ? ` (estava em “${lead.fase_ao_perder}”)` : ""}
+                    </p>
+                    <button
+                      type="button"
+                      disabled={salvando}
+                      onClick={async () => {
+                        try {
+                          await reabrirPerdido(lead.id);
+                          onMudouPerda?.();
+                          onFechar();
+                        } catch (e) {
+                          setMensagem({ tipo: "erro", texto: e.message });
+                        }
+                      }}
+                      className="rounded-md border border-red-400 bg-white px-3 py-1 text-sm font-medium text-red-900 hover:bg-red-100"
+                    >
+                      Reabrir
+                    </button>
+                  </div>
+                  <p className="mt-1">Motivo: {(lead.motivos_perda ?? []).map(rotuloMotivo).join(" · ") || "não informado"}</p>
+                  {lead.justificativa_perda && <p className="mt-1 whitespace-pre-wrap">Justificativa: {lead.justificativa_perda}</p>}
+                </div>
+              )}
 
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <label className="text-sm">

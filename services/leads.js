@@ -35,6 +35,11 @@ function paraObjeto(linha) {
   lead.id = Number(lead.id);
   lead.saque_terceiros = lead.saque_terceiros === null ? null : Boolean(Number(lead.saque_terceiros));
   try {
+    lead.motivos_perda = lead.motivos_perda ? JSON.parse(lead.motivos_perda) : null;
+  } catch {
+    lead.motivos_perda = null;
+  }
+  try {
     lead.dados_site = lead.dados_site ? JSON.parse(lead.dados_site) : null;
   } catch {
     lead.dados_site = null;
@@ -50,8 +55,9 @@ function paraObjeto(linha) {
 /** Lista os cards (mais recentes primeiro). Filtros opcionais, todos parametrizados:
  *  status (uma das 7 fases), fornecedor ("Pushin Pay", "Kluubpay" ou "sem_parceiro") e
  *  busca (nome/razão social ou documento; com ou sem pontuação no documento). */
-export async function listarLeads(db, { status, fornecedor, busca } = {}) {
-  const where = [];
+export async function listarLeads(db, { status, fornecedor, busca, perdidos = false } = {}) {
+  // Perdidos saem do Kanban: a lista padrão traz só os ativos; perdidos=true traz só os perdidos.
+  const where = [perdidos ? "o.perdido_em IS NOT NULL" : "o.perdido_em IS NULL"];
   const args = [];
   if (status) {
     if (!NOMES_FASES.includes(status)) throw new ErroLeads("Fase inválida.", 400);
@@ -84,7 +90,7 @@ export async function listarLeads(db, { status, fornecedor, busca } = {}) {
     where.push(`(${condicoes.join(" OR ")})`);
   }
   const { rows } = await db.execute({
-    sql: `${SELECT_LEAD} ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY o.created_at DESC, o.id DESC`,
+    sql: `${SELECT_LEAD} WHERE ${where.join(" AND ")} ORDER BY ${perdidos ? "o.perdido_em DESC" : "o.created_at DESC"}, o.id DESC`,
     args,
   });
   return rows.map(paraObjeto);

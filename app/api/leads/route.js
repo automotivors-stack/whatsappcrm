@@ -1,4 +1,4 @@
-// GET   /api/leads?status=<fase>&fornecedor=<Pushin Pay|Kluubpay|sem_parceiro>&busca=<nome ou documento>
+// GET   /api/leads?status=<fase>&fornecedor=<Pushin Pay|Kluubpay|sem_parceiro>&busca=<nome ou documento>&perdidos=1
 //       → 200 [ {oportunidade}, ... ]   (created_at DESC)
 // POST  /api/leads  { empresa, nome_contato, telefone, email?, descricao_negocio?, volume_mensal?, ticket_medio?,
 //         metodos_pagamento?: string[], tipo_pessoa?, onde_opera_hoje?, taxas_atuais?, limite_por_venda?,
@@ -24,6 +24,7 @@ export async function GET(request) {
       status: params.get("status") || undefined,
       fornecedor: params.get("fornecedor") || undefined,
       busca: params.get("busca") || undefined,
+      perdidos: params.get("perdidos") === "1",
     });
     return Response.json(leads);
   } catch (e) {

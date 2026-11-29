@@ -68,6 +68,12 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
 - `services/leadManual.js` + `POST /api/leads` + `components/NovoClienteManual.jsx`: cadastro manual de cliente que chegou por
   fora do WhatsApp (empresa, contato, e-mail, telefone, fases 1 e 2, observações; migração 9: `nome_contato`, `observacoes`,
   `origem_card`). Obrigatórios: empresa, contato e telefone; telefone com card ou pendência → 409 (`tests/leadManual.test.js`)
+- `services/perdas.js` + `/api/leads/[id]/perda` + `components/MarcarPerdido.jsx` + `ListaPerdidos.jsx`: cliente perdido com
+  motivos (`lib/motivosPerda.js`: outra empresa, cashout para outras chaves, conta reprovada, outros; "outros" exige
+  justificativa). Sai do Kanban (lista "Perdidos"), guarda `fase_ao_perder`; reabrir volta à mesma fase (migração 10)
+- Dashboard (`services/dashboard.js`): períodos mês atual, 60/90/120 dias e personalizado, no horário de Brasília;
+  resumo por fase com "chegaram" e conversão da fase (chegaram nela ÷ chegaram na anterior; perdidos contam até a fase em
+  que pararam) e painel de perdas por motivo. Perdidos ficam fora da carteira e da operação (`tests/perdas.test.js`)
 - `services/contatosPausados.js` + `app/api/contatos-pausados` + `components/ContatosPausados.jsx`: lista no Kanban os contatos
   com a IA pausada (inclusive sem card, ex.: IA falhou no início) e o botão "Reativar IA" do consultor
 - `content/privacidade.js` + `app/(site)/privacidade`: Política de Privacidade em RASCUNHO (marcadores [preencher]/[confirmar]);
