@@ -150,10 +150,30 @@ export function textoAvisoContaNova(usuario) {
   ].join("\n");
 }
 
-/** Aviso ao consultor no WhatsApp (melhor esforço: falha só vai para o log). */
-export async function avisarContaNova(usuario, { enviar, adminNumero = process.env.ADMIN_WHATSAPP_NUMBER } = {}) {
+/** Até este número de contas novas por hora, cada uma gera aviso; a seguinte gera um aviso de excesso; depois, silêncio. */
+export const AVISOS_CONTA_POR_HORA = 5;
+export const TEXTO_EXCESSO_CONTAS =
+  "⚠️ *Muitas contas novas na área do cliente* (mais de 5 na última hora). Os avisos ficam suspensos por 1 hora para não lotar o seu WhatsApp. Veja todas no painel: Kanban → Contas de clientes.";
+
+/** Contas criadas na última hora (a data vem do Better Auth; lida em JS para não depender do formato gravado). */
+async function contasNaUltimaHora(db, agora) {
+  const { rows } = await db.execute(`SELECT "createdAt" AS criado FROM cliente_usuarios ORDER BY rowid DESC LIMIT 50`);
+  return rows.filter((r) => {
+    const t = new Date(typeof r.criado === "number" ? r.criado : String(r.criado)).getTime();
+    return Number.isFinite(t) && agora.getTime() - t <= 3_600_000;
+  }).length;
+}
+
+/** Aviso ao consultor no WhatsApp (melhor esforço: falha só vai para o log). Limitado por hora (revisão de 29/11/2026). */
+export async function avisarContaNova(usuario, { enviar, adminNumero = process.env.ADMIN_WHATSAPP_NUMBER, db, agora = new Date() } = {}) {
   if (!adminNumero) return;
+  const banco = db ?? (await import("../lib/db.js")).getDb();
+  const n = await contasNaUltimaHora(banco, agora);
+  if (n > AVISOS_CONTA_POR_HORA + 1) {
+    console.info("[contas] conta nova sem aviso (limite por hora atingido)");
+    return;
+  }
   const envio = enviar ?? (await import("./whatsappService.js")).enviarMensagemWhatsApp;
-  await envio(chatIdDoTelefone(adminNumero), textoAvisoContaNova(usuario));
+  await envio(chatIdDoTelefone(adminNumero), n > AVISOS_CONTA_POR_HORA ? TEXTO_EXCESSO_CONTAS : textoAvisoContaNova(usuario));
   console.info(`[contas] conta nova avisada (${usuario.telefone ? mascarar(usuario.telefone) : "sem telefone"})`);
 }

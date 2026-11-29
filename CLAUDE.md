@@ -101,6 +101,10 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
   simula (`tests/limpeza.test.js`). No OpenWA, `MESSAGE_RETENTION_DAYS=60` (`docs/deploy.md`, 2.1)
 - `scripts/vps/backup-openwa.sh` + `scripts/vps/religar-sessao.sh`: backup semanal da sessão do WhatsApp e religar a sessão no boot
   e depois do backup (o OpenWA não religa sozinho); instalação e restauração em `docs/deploy.md`, 2.1
+- Revisão de segurança (29/11/2026): `lib/limitesIA.js` (mensagem cortada em 2.000 caracteres; 30 respostas da IA por contato
+  por hora, depois pausa e avisa), bloqueio de 10 senhas erradas por IP em 15 min (`proxy.js`, em memória), cabeçalhos de
+  segurança (`next.config.mjs`), `services/apagarCliente.js` + `components/ApagarDadosCliente.jsx` (LGPD: apaga tudo do
+  card e do telefone, confirmando o nome da empresa) e no máximo 5 avisos de conta nova por hora (`tests/revisaoSeguranca.test.js`)
 - `proxy.js` — usuário e senha (HTTP Basic) em tudo, menos a lista `ROTAS_PUBLICAS` (landing, privacidade, webhook, telas do cliente, `/api/auth/` e o cron);
   `tests/acessoPublico.test.js` mapeia todas as rotas e falha se algo novo abrir sem autenticação
 - Landing pública: `app/(site)/page.jsx` + `components/landing/` (hero WebGL em `tunel.js`, GSAP/ScrollTrigger,

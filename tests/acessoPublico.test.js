@@ -108,3 +108,18 @@ test("política de privacidade: pública só fora do rascunho, e publicada sem m
     assert.match(texto, /Rua Marau, 1615, Centro, Imbé\/RS, CEP 95625-000/);
   }
 });
+
+test("senha errada 10 vezes do mesmo IP bloqueia por 15 minutos; outro IP e o primeiro acesso sem senha não contam", async () => {
+  const { zerarFalhas, MAX_FALHAS } = await import("../proxy.js");
+  zerarFalhas();
+  const comIp = (ip, auth) => new Request("http://crm.exemplo/kanban", { headers: { "x-real-ip": ip, ...(auth ? { authorization: auth } : {}) } });
+  for (let i = 0; i < 20; i += 1) assert.equal(proxy(comIp("1.1.1.1")).status, 401); // sem senha: não conta
+  for (let i = 0; i < MAX_FALHAS; i += 1) assert.equal(proxy(comIp("1.1.1.1", basic("consultor", "errada"))).status, 401);
+  const r = proxy(comIp("1.1.1.1", basic("consultor", "senha-forte")));
+  assert.equal(r.status, 429); // bloqueado mesmo com a senha certa
+  assert.equal(r.headers.get("retry-after"), "900");
+  assert.equal(proxy(comIp("2.2.2.2", basic("consultor", "senha-forte"))), undefined);
+  // rotas públicas continuam abrindo para o IP bloqueado
+  assert.equal(proxy(new Request("http://crm.exemplo/", { headers: { "x-real-ip": "1.1.1.1" } })), undefined);
+  zerarFalhas();
+});

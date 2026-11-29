@@ -9,6 +9,7 @@ import { responderComAgente } from "./agente.js";
 import { finalizarDiagnostico, tratarRespostaAdmin } from "./aprovacao.js";
 import { admitidoNoPiloto, configPiloto } from "../lib/piloto.js";
 import { lerMensagemDoSite } from "../lib/origemSite.js";
+import { configLimitesIA, cortarMensagem } from "../lib/limitesIA.js";
 
 export const STATUS_PAUSADO = "pausado_humano";
 
@@ -20,7 +21,12 @@ export function contextoPadrao() {
     adminNumero: process.env.ADMIN_WHATSAPP_NUMBER,
     agente: responderComAgente,
     piloto: configPiloto(),
+    limitesIA: configLimitesIA(),
   };
+}
+
+export function textoLimiteIA(telefone, limite) {
+  return `⚠️ *Limite da IA atingido:* o contato +${telefone} recebeu ${limite} respostas da IA na última hora. A IA foi pausada nesse contato para proteger o custo. Responda você pelo WhatsApp do bot ou reative a IA pela ficha.`;
 }
 
 /** Telefone do remetente: do chatId (@c.us) ou, para privacy id (@lid), do senderPhone do OpenWA. */
@@ -200,7 +206,8 @@ export async function processarEventoOpenWA(ctx, payload) {
   const doSite = msg.body ? lerMensagemDoSite(msg.body, ctx.piloto?.gatilho) : null;
   // O nome digitado no formulário vale mais que o nome do perfil do WhatsApp.
   const nome = doSite?.formulario.nome || msg.contact?.pushName || msg.contact?.name || null;
-  const conteudo = msg.body ? String(msg.body) : `[${msg.type ?? "mensagem"}]`;
+  const limites = ctx.limitesIA ?? configLimitesIA({});
+  const conteudo = msg.body ? cortarMensagem(msg.body, limites.maxCaracteres) : `[${msg.type ?? "mensagem"}]`;
   let status;
   const tx = await db.transaction("write");
   try {
@@ -242,6 +249,26 @@ export async function processarEventoOpenWA(ctx, payload) {
   if (status === STATUS_PAUSADO) {
     // Transbordo humano: a IA não responde; a mensagem fica só no histórico.
     return { acao: "salvo_pausado" };
+  }
+
+  // Teto de respostas da IA por contato: passou, pausa e avisa o consultor (a mensagem já ficou no histórico).
+  const respondidas = await db.execute({
+    sql: `SELECT COUNT(*) AS n FROM mensagens_historico
+          WHERE phone_number = ? AND role = 'assistant' AND created_at >= datetime('now', '-1 hours')`,
+    args: [telefone],
+  });
+  if (Number(respondidas.rows[0].n) >= limites.respostasPorHora) {
+    await db.execute({
+      sql: "UPDATE contatos SET status_relacionamento = ?, updated_at = CURRENT_TIMESTAMP WHERE phone_number = ?",
+      args: [STATUS_PAUSADO, telefone],
+    });
+    console.warn(`[agente] limite de ${limites.respostasPorHora} respostas/hora atingido para ${mascarar(telefone)}; IA pausada`);
+    try {
+      await ctx.enviar(chatIdDoTelefone(ctx.adminNumero), textoLimiteIA(telefone, limites.respostasPorHora));
+    } catch (e) {
+      console.error(`[agente] aviso de limite não enviado: ${e?.message ?? e}`);
+    }
+    return { acao: "limite_ia" };
   }
 
   let resposta;

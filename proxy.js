@@ -49,6 +49,40 @@ function iguais(a, b) {
   return diferenca === 0;
 }
 
+// Bloqueio de tentativas (revisão de segurança, 29/11/2026): depois de MAX_FALHAS senhas erradas do mesmo endereço IP
+// em JANELA_MS, esse IP fica bloqueado (429) até a janela passar. Fica na memória do servidor: cada instância da Vercel
+// conta à parte, então é uma barreira contra robôs, não uma garantia. A defesa principal é a senha longa.
+export const MAX_FALHAS = 10;
+export const JANELA_MS = 15 * 60_000;
+const falhas = new Map(); // ip → { n, desde }
+
+function ipDe(request) {
+  const h = request.headers;
+  return (h.get("x-real-ip") || h.get("x-forwarded-for")?.split(",")[0] || "desconhecido").trim();
+}
+
+function bloqueado(ip, agora) {
+  const f = falhas.get(ip);
+  if (!f) return false;
+  if (agora - f.desde > JANELA_MS) {
+    falhas.delete(ip);
+    return false;
+  }
+  return f.n >= MAX_FALHAS;
+}
+
+function registrarFalha(ip, agora) {
+  const f = falhas.get(ip);
+  if (!f || agora - f.desde > JANELA_MS) falhas.set(ip, { n: 1, desde: agora });
+  else f.n += 1;
+  if (falhas.size > 10_000) falhas.clear(); // nunca cresce sem limite
+}
+
+/** Só para os testes. */
+export function zerarFalhas() {
+  falhas.clear();
+}
+
 function recusar(request, status, mensagem, cabecalhos = {}) {
   // Rotas de API respondem no padrão { error }; páginas, em texto.
   const ehApi = new URL(request.url).pathname.startsWith("/api/");
@@ -64,6 +98,12 @@ export function proxy(request) {
   const senha = process.env.CRM_SENHA;
   if (!usuario || !senha) {
     return recusar(request, 503, "Acesso não configurado: defina CRM_USUARIO e CRM_SENHA.");
+  }
+
+  const ip = ipDe(request);
+  const agora = Date.now();
+  if (bloqueado(ip, agora)) {
+    return recusar(request, 429, "Muitas tentativas de senha. Espere 15 minutos e tente de novo.", { "Retry-After": "900" });
   }
 
   const cabecalho = request.headers.get("authorization") ?? "";
@@ -82,6 +122,8 @@ export function proxy(request) {
       const s = decodificado.slice(separador + 1);
       if (iguais(u, usuario) && iguais(s, senha)) return undefined; // segue para a rota
     }
+    // Só conta senha errada de verdade (o primeiro acesso, sem senha, é o navegador pedindo o login).
+    registrarFalha(ip, agora);
   }
   return recusar(request, 401, "Acesso restrito.", { "WWW-Authenticate": 'Basic realm="CRM", charset="UTF-8"' });
 }
