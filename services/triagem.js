@@ -12,7 +12,7 @@ import { normalizarTexto } from "../lib/piloto.js";
 export const TRIAGEM = { MENU: "menu", CONSENTIMENTO: "consentimento", COMERCIAL: "comercial", ENCAMINHADO: "encaminhado" };
 
 export const MENSAGEM_BOAS_VINDAS = [
-  "Olá! Sou o assistente virtual do Alexandre, especialista em meios de pagamento. 👋",
+  "Olá! Sou o assistente virtual do Alexandre, especialista em meios de pagamento da Pushin Pay. 👋",
   "Antes de passar para ele, me conta qual é o seu assunto:",
   "",
   "1️⃣ Assunto pessoal",
