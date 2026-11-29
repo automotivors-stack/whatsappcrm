@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { createClient } from "@libsql/client";
 import { migrar } from "../lib/db.js";
 import { diasLimpeza, limparDadosAntigos } from "../services/limpeza.js";
-import { autorizado } from "../app/api/cron/limpeza/route.js";
+import { autorizado } from "../lib/cron.js";
 
 let pasta, db;
 const VELHO = "datetime('now', '-70 days')";

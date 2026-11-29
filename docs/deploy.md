@@ -271,7 +271,15 @@ OpenWA, se possível.
 
 Conferir: abra `https://crm.seudominio.com.br/dashboard`. O navegador pede usuário e senha, e o painel abre vazio.
 
-### 3.6 Limpeza automática (2 meses)
+### 3.6 Rotinas diárias (Cron da Vercel) e limpeza automática (2 meses)
+
+`vercel.json` tem duas rotinas, as duas protegidas pelo mesmo `CRON_SECRET` (sem ele, respondem 503 e nada acontece):
+
+- `/api/cron/lembrete-contatos`, 11:00 UTC (8h em Brasília; no plano Hobby a Vercel dispara em algum minuto dessa
+  hora): manda no WhatsApp do consultor (`ADMIN_WHATSAPP_NUMBER`) os contatos atrasados e os de hoje. Sem nada, não manda.
+- `/api/cron/limpeza`, descrita abaixo.
+
+Limpeza automática (2 meses):
 
 `vercel.json` agenda `GET /api/cron/limpeza` todo dia às 06:17 UTC (03:17 em Brasília). A rota só roda com
 `Authorization: Bearer <CRON_SECRET>`, que a Vercel manda sozinha quando a variável existe; sem ela, responde 503 e

@@ -6,6 +6,7 @@ import { compararUrgencia, estadoContato } from "../../../lib/proximoContato.js"
 import { formatarTelefone } from "../../../lib/telefone.js";
 import { Bolinha, RotuloContato } from "../../../components/MarcadorContato.jsx";
 import DefinirProximoContato from "../../../components/DefinirProximoContato.jsx";
+import CedulaContatos from "../../../components/CedulaContatos.jsx";
 import { KLUUBPAY, PUSHIN_PAY } from "../../../lib/custosParceiros.js";
 import ClientDetailView, { BadgeFornecedor } from "../../../components/ClientDetailView.jsx";
 import AprovacoesPendentes from "../../../components/AprovacoesPendentes.jsx";
@@ -148,10 +149,13 @@ export default function KanbanPage() {
       <header className="border-b border-slate-200 bg-white px-4 py-4 sm:px-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h1 className="text-xl font-semibold text-slate-900">Pipeline de Leads</h1>
-          <div className="flex items-center gap-3">
-            <p className="text-sm text-slate-500">{leads.length} lead(s) no total</p>
-            <ListaPerdidos versao={versaoPerdidos} onAbrir={(id) => setAberto({ id })} />
-            <NovoClienteManual onCriado={async (id) => { await carregar(); setAberto({ id }); }} />
+          <div className="flex w-full flex-col items-end gap-3 sm:w-auto">
+            <div className="flex items-center gap-3">
+              <p className="text-sm text-slate-500">{leads.length} lead(s) no total</p>
+              <ListaPerdidos versao={versaoPerdidos} onAbrir={(id) => setAberto({ id })} />
+              <NovoClienteManual onCriado={async (id) => { await carregar(); setAberto({ id }); }} />
+            </div>
+            {!carregando && <CedulaContatos leads={leads} agora={agora} onAbrir={(id) => setAberto({ id })} />}
           </div>
         </div>
         <nav aria-label="Filtrar por fornecedor" className="mt-4 flex flex-wrap gap-2">

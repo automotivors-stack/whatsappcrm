@@ -15,6 +15,7 @@ import { buscarDossie, patchLead, reabrirPerdido } from "../lib/apiLeads.js";
 import { rotuloMotivo } from "../lib/motivosPerda.js";
 import MarcarPerdido from "./MarcarPerdido.jsx";
 import AgendaCard from "./AgendaCard.jsx";
+import HistoricoContatos from "./HistoricoContatos.jsx";
 import { htmlParaTexto } from "../lib/proposta.js";
 import PainelComunicacaoCliente from "./PainelComunicacaoCliente.jsx";
 
@@ -513,6 +514,20 @@ export default function ClientDetailView({ leadId, faseDesejada, onFechar, onAtu
             </header>
 
             <div className="flex flex-col gap-4 p-4 sm:p-6">
+              <Bloco titulo="Contatos com o cliente">
+                <HistoricoContatos
+                  leadId={lead.id}
+                  bloqueado={lead.perdido_em ? "Cliente perdido: reabra o card para registrar contatos." : lead.status_kanban === FASE_SEM_PERFIL ? "Card em “Sem perfil”: mova para outra fase para registrar contatos." : ""}
+                  onRegistrado={(valor) => {
+                    const atualizado = { ...lead, proximo_contato_em: valor };
+                    setLead(atualizado);
+                    setProximo(paraCampoBrasilia(valor));
+                    onAtualizado(atualizado);
+                    setMensagem({ tipo: "ok", texto: "Contato registrado." });
+                  }}
+                />
+              </Bloco>
+
               {/* Bloco 1 */}
               <Bloco titulo={lead.origem_card === "manual" ? "Diagnóstico (cadastro manual)" : "Diagnóstico da IA"}>
                 <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
