@@ -161,7 +161,8 @@ echo 'IyEvdXNyL2Jpbi9lbnYgYmFzaAojIEJhY2t1cCBkYSBzZXNzw6NvIGRvIFdoYXRzQXBwICh2b2
 rm -f /etc/cron.d/backup-openwa && printf '@reboot root sleep 30 && /usr/local/bin/religar-sessao.sh >> /var/log/religar-sessao.log 2>&1\n0 3 * * 0 root /usr/local/bin/backup-openwa.sh >> /var/log/backup-openwa.log 2>&1\n' > /etc/cron.d/openwa && chmod 644 /etc/cron.d/openwa && /usr/local/bin/religar-sessao.sh
 ```
 
-O último mostra `religar sessão …: HTTP 2xx` (ou 409 se a sessão já estava ligada). Para levar uma cópia do backup ao
+O último mostra `religar sessão …: HTTP 2xx`, ou `HTTP 400` com "Session is already started" se a sessão já estava
+ligada (conferido em 28/11/2026). Para levar uma cópia do backup ao
 seu computador (rodar no **seu** terminal, não no servidor):
 
 ```bash
