@@ -74,6 +74,7 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
 - Dashboard (`services/dashboard.js`): períodos mês atual, 60/90/120 dias e personalizado, no horário de Brasília;
   resumo por fase com "chegaram" e conversão da fase (chegaram nela ÷ chegaram na anterior; perdidos contam até a fase em
   que pararam) e painel de perdas por motivo. Perdidos ficam fora da carteira e da operação (`tests/perdas.test.js`)
+- Link da proposta: `oportunidades.link_proposta` (migração 11), só http(s), editável no bloco "Proposta" da ficha
 - `services/contatosPausados.js` + `app/api/contatos-pausados` + `components/ContatosPausados.jsx`: lista no Kanban os contatos
   com a IA pausada (inclusive sem card, ex.: IA falhou no início) e o botão "Reativar IA" do consultor
 - `content/privacidade.js` + `app/(site)/privacidade`: Política de Privacidade em RASCUNHO (marcadores [preencher]/[confirmar]);

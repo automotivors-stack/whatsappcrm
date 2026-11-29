@@ -73,3 +73,12 @@ test("observações editáveis pela ficha", async () => {
   const vazio = await atualizarLead(db, { id, observacoes: "" });
   assert.equal(vazio.observacoes, null);
 });
+
+test("link da proposta: só http(s), editável e removível", async () => {
+  const { id } = await criarLeadManual(db, BASE);
+  const r = await atualizarLead(db, { id, link_proposta: " https://drive.google.com/file/d/abc/view " });
+  assert.equal(r.link_proposta, "https://drive.google.com/file/d/abc/view");
+  await assert.rejects(atualizarLead(db, { id, link_proposta: "javascript:alert(1)" }), /https/);
+  await assert.rejects(atualizarLead(db, { id, link_proposta: "proposta.pdf" }), /inválido/);
+  assert.equal((await atualizarLead(db, { id, link_proposta: "" })).link_proposta, null);
+});

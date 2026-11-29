@@ -18,8 +18,23 @@ export class ErroLeads extends Error {
 export const FILTRO_SEM_PARCEIRO = "sem_parceiro";
 const CAMPOS_EDITAVEIS = [
   "status_kanban", "fornecedor_operacao", "dados_precificacao", "volume_real_mes", "med_real_mes", "lucro_real_mes",
-  "status_relacionamento", "observacoes",
+  "status_relacionamento", "observacoes", "link_proposta",
 ];
+
+/** Link da proposta: só http(s), até 2.000 caracteres; vazio apaga. */
+export function validarLinkProposta(valor) {
+  const t = String(valor ?? "").trim();
+  if (!t) return null;
+  let url;
+  try {
+    url = new URL(t);
+  } catch {
+    throw new ErroLeads("Link da proposta inválido: use um endereço completo, começando com https://", 400);
+  }
+  if (!["https:", "http:"].includes(url.protocol)) throw new ErroLeads("Link da proposta precisa começar com https://", 400);
+  if (t.length > 2000) throw new ErroLeads("Link da proposta muito longo.", 400);
+  return url.toString();
+}
 
 /** Modos do bot no contato. Só o consultor troca (pela ficha); mensagem do cliente nunca troca. */
 export const MODO_HUMANO = "pausado_humano";
@@ -254,6 +269,10 @@ export async function atualizarLead(db, entrada) {
       }
       sets.push("lucro_real_mes = ?");
       args.push(entrada.lucro_real_mes);
+    }
+    if (tem("link_proposta")) {
+      sets.push("link_proposta = ?");
+      args.push(validarLinkProposta(entrada.link_proposta));
     }
     if (tem("observacoes")) {
       sets.push("observacoes = ?");

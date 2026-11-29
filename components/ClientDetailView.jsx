@@ -116,6 +116,7 @@ export default function ClientDetailView({ leadId, faseDesejada, onFechar, onAtu
   const [mesaAlterada, setMesaAlterada] = useState(false);
   const [operacao, setOperacao] = useState({ volume: "", med: "", lucro: "" });
   const [observacoes, setObservacoes] = useState("");
+  const [linkProposta, setLinkProposta] = useState("");
 
   useEffect(() => {
     let ativo = true;
@@ -127,6 +128,7 @@ export default function ClientDetailView({ leadId, faseDesejada, onFechar, onAtu
         setMensagens(dados.mensagens);
         setMesa(campoInicialPrecificacao(dados.lead));
         setObservacoes(dados.lead.observacoes ?? "");
+        setLinkProposta(dados.lead.link_proposta ?? "");
         setOperacao({
           volume: paraCampo(dados.lead.volume_real_mes),
           med: paraCampo(dados.lead.med_real_mes),
@@ -480,6 +482,46 @@ export default function ClientDetailView({ leadId, faseDesejada, onFechar, onAtu
                   </dl>
                 </Bloco>
               )}
+
+              <Bloco
+                titulo="Proposta"
+                acao={
+                  <button
+                    type="button"
+                    disabled={salvando || linkProposta.trim() === (lead.link_proposta ?? "")}
+                    onClick={async () => {
+                      const r = await salvar({ link_proposta: linkProposta }, linkProposta.trim() ? "Link da proposta salvo." : "Link da proposta removido.");
+                      if (r) setLinkProposta(r.link_proposta ?? "");
+                    }}
+                    className="rounded-md bg-slate-900 px-3 py-1 text-sm font-medium text-white disabled:opacity-40"
+                  >
+                    Salvar
+                  </button>
+                }
+              >
+                <label htmlFor="ficha-link-proposta" className="text-xs font-medium uppercase tracking-wide text-slate-500">Link da proposta</label>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <input
+                    id="ficha-link-proposta"
+                    type="url"
+                    inputMode="url"
+                    value={linkProposta}
+                    onChange={(e) => setLinkProposta(e.target.value)}
+                    placeholder="https://… (Google Drive, PDF, documento)"
+                    className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                  />
+                  {lead.link_proposta && (
+                    <a
+                      href={lead.link_proposta}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-md border border-blue-600 px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50"
+                    >
+                      Abrir proposta<span className="sr-only"> (abre em nova aba)</span>
+                    </a>
+                  )}
+                </div>
+              </Bloco>
 
               <Bloco
                 titulo="Observações"
