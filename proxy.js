@@ -8,7 +8,8 @@
  * Únicas exceções, por caminho EXATO (ou prefixo, quando indicado) e método:
  *  - "/" (GET/HEAD): landing institucional; não lê banco nem dados do CRM.
  *  - "/api/webhooks/whatsapp" (POST): eventos do OpenWA, protegidos pela assinatura HMAC (webhookOpenwa.js).
- *  - "/entrar", "/cadastro" (GET/HEAD): telas de login e cadastro da área do cliente; não leem dados do CRM.
+ *  - "/entrar", "/cadastro", "/esqueci-senha", "/redefinir-senha" (GET/HEAD): telas de login, cadastro e troca de
+ *    senha da área do cliente; não leem dados do CRM (a troca é autorizada pelo token do Better Auth).
  *  - "/cliente" (GET/HEAD): área do cliente; só mostra algo com a sessão do cliente (lib/auth.js), e só o card
  *    vinculado a ele pelo consultor (services/contasClientes.js). Sem sessão, manda para /entrar.
  *  - prefixo "/api/auth/" (GET/POST): rotas do Better Auth (cadastro, entrada, Google, sessão, saída).
@@ -20,6 +21,8 @@ export const ROTAS_PUBLICAS = [
   { caminho: "/entrar", metodos: ["GET", "HEAD"] },
   { caminho: "/cadastro", metodos: ["GET", "HEAD"] },
   { caminho: "/cliente", metodos: ["GET", "HEAD"] },
+  { caminho: "/esqueci-senha", metodos: ["GET", "HEAD"] },
+  { caminho: "/redefinir-senha", metodos: ["GET", "HEAD"] },
   { prefixo: "/api/auth/", metodos: ["GET", "POST"] },
 ];
 

@@ -7,6 +7,8 @@ import ClientDetailView, { BadgeFornecedor } from "../../../components/ClientDet
 import AprovacoesPendentes from "../../../components/AprovacoesPendentes.jsx";
 import ContasClientes from "../../../components/ContasClientes.jsx";
 import ContatosPausados from "../../../components/ContatosPausados.jsx";
+import NovoClienteManual from "../../../components/NovoClienteManual.jsx";
+import ListaPerdidos from "../../../components/ListaPerdidos.jsx";
 import { listarLeads, patchLead } from "../../../lib/apiLeads.js";
 
 const FILTROS = [
@@ -28,6 +30,7 @@ export default function KanbanPage() {
   const [erroCarga, setErroCarga] = useState(null);
   const [filtro, setFiltro] = useState("todos");
   const [aberto, setAberto] = useState(null); // { id, faseDesejada? }
+  const [versaoPerdidos, setVersaoPerdidos] = useState(0);
   const [aviso, setAviso] = useState(null);
   const [arrastando, setArrastando] = useState(null);
   const [colunaAlvo, setColunaAlvo] = useState(null);
@@ -98,7 +101,11 @@ export default function KanbanPage() {
       <header className="border-b border-slate-200 bg-white px-4 py-4 sm:px-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h1 className="text-xl font-semibold text-slate-900">Pipeline de Leads</h1>
-          <p className="text-sm text-slate-500">{leads.length} lead(s) no total</p>
+          <div className="flex items-center gap-3">
+            <p className="text-sm text-slate-500">{leads.length} lead(s) no total</p>
+            <ListaPerdidos versao={versaoPerdidos} onAbrir={(id) => setAberto({ id })} />
+            <NovoClienteManual onCriado={async (id) => { await carregar(); setAberto({ id }); }} />
+          </div>
         </div>
         <nav aria-label="Filtrar por fornecedor" className="mt-4 flex flex-wrap gap-2">
           {FILTROS.map((f) => {
@@ -234,6 +241,7 @@ export default function KanbanPage() {
           faseDesejada={aberto.faseDesejada}
           onFechar={() => setAberto(null)}
           onAtualizado={substituir}
+          onMudouPerda={() => { carregar(); setVersaoPerdidos((v) => v + 1); }}
         />
       )}
     </main>

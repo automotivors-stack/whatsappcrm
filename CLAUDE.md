@@ -65,11 +65,28 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
   recusa e vincula ao card; banner "Contas de clientes" no Kanban). Toda conta nasce `pendente`; `status_acesso` e
   `oportunidade_id` nunca vêm do navegador. O cliente vê só a fase (texto de cliente) e as mensagens entregues; nunca custo,
   spread, margem, precificação, fornecedor ou dossiê (`tests/areaCliente.test.js`). Conta de cliente nunca abre o CRM
+- `services/leadManual.js` + `POST /api/leads` + `components/NovoClienteManual.jsx`: cadastro manual de cliente que chegou por
+  fora do WhatsApp (empresa, contato, e-mail, telefone, fases 1 e 2, observações; migração 9: `nome_contato`, `observacoes`,
+  `origem_card`). Obrigatórios: empresa, contato e telefone; telefone com card ou pendência → 409 (`tests/leadManual.test.js`)
+- `services/perdas.js` + `/api/leads/[id]/perda` + `components/MarcarPerdido.jsx` + `ListaPerdidos.jsx`: cliente perdido com
+  motivos (`lib/motivosPerda.js`: outra empresa, cashout para outras chaves, conta reprovada, outros; "outros" exige
+  justificativa). Sai do Kanban (lista "Perdidos"), guarda `fase_ao_perder`; reabrir volta à mesma fase (migração 10)
+- Dashboard (`services/dashboard.js`): períodos mês atual, 60/90/120 dias e personalizado, no horário de Brasília;
+  resumo por fase com "chegaram" e conversão da fase (chegaram nela ÷ chegaram na anterior; perdidos contam até a fase em
+  que pararam) e painel de perdas por motivo. Perdidos ficam fora da carteira e da operação (`tests/perdas.test.js`)
+- Link da proposta: `oportunidades.link_proposta` (migração 11), só http(s), editável no bloco "Proposta" da ficha
+- Agenda do card (caminho simples, 29/11/2026): `lib/agenda.js` + `services/compromissos.js` + `components/AgendaCard.jsx`
+  (migração 12, tabela `compromissos`). Consultor digita no horário de Brasília, guardamos em UTC; botão "Google Agenda"
+  (link preenchido) e arquivo `.ics` (`/api/compromissos/[id]/ics`). Sem sincronização de volta (`tests/agenda.test.js`)
+- E-mails da área do cliente (`lib/emailsCliente.js`): "Esqueci a senha" (`/esqueci-senha` → link do Better Auth →
+  `/redefinir-senha`, 1 h, derruba as outras sessões) e "acesso liberado" (só na passagem para liberado). Ligam sozinhos com
+  `RESEND_API_KEY` + `RESEND_FROM_EMAIL`; sem eles a tela oferece o WhatsApp (`tests/senha.test.js`)
 - `services/contatosPausados.js` + `app/api/contatos-pausados` + `components/ContatosPausados.jsx`: lista no Kanban os contatos
   com a IA pausada (inclusive sem card, ex.: IA falhou no início) e o botão "Reativar IA" do consultor
 - `content/privacidade.js` + `app/(site)/privacidade`: Política de Privacidade em RASCUNHO (marcadores [preencher]/[confirmar]);
   enquanto `RASCUNHO = true` fica atrás da senha do painel (fora de `ROTAS_PUBLICAS`). Publicar só com o texto aprovado
-- `scripts/vps/backup-openwa.sh`: backup semanal da sessão do WhatsApp na VPS (instalação e restauração em `docs/deploy.md`, 2.1)
+- `scripts/vps/backup-openwa.sh` + `scripts/vps/religar-sessao.sh`: backup semanal da sessão do WhatsApp e religar a sessão no boot
+  e depois do backup (o OpenWA não religa sozinho); instalação e restauração em `docs/deploy.md`, 2.1
 - `proxy.js` — usuário e senha (HTTP Basic) em tudo, menos a lista `ROTAS_PUBLICAS` (landing, webhook, telas do cliente e `/api/auth/`);
   `tests/acessoPublico.test.js` mapeia todas as rotas e falha se algo novo abrir sem autenticação
 - Landing pública: `app/(site)/page.jsx` + `components/landing/` (hero WebGL em `tunel.js`, GSAP/ScrollTrigger,
@@ -86,7 +103,9 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
 ## Regras de negócio (nunca quebrar; cada uma tem teste)
 
 1. **Aprovação humana pré-CRM:** nenhum card nasce sem SIM do consultor (WhatsApp `ADMIN_WHATSAPP_NUMBER` ou botão no
-   painel, mesma função `decidirPendencia`). Aviso que falha não perde o lead (fica no painel).
+   painel, mesma função `decidirPendencia`). Aviso que falha não perde o lead (fica no painel). Única outra porta: o
+   cadastro manual pelo próprio consultor no Kanban (`services/leadManual.js`, "+ Novo cliente"), que já é a decisão
+   humana; o contato nasce com a IA pausada.
 2. **Transbordo humano:** contato `pausado_humano` nunca recebe resposta da IA; mensagem do cliente nunca reativa o bot.
    Só o consultor troca o modo (ficha). Falha da IA pausa o contato e alerta o consultor.
 3. **Webhook:** assinatura HMAC obrigatória; descarta `fromMe`, grupos e status; deduplicação por `messageId` na mesma

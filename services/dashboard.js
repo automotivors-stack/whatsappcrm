@@ -9,13 +9,65 @@ import { FASES_OPERACAO, NOMES_FASES, exigeFornecedor } from "../lib/kanban.js";
 import { FORNECEDORES } from "../lib/custosParceiros.js";
 import { lerPercentual, lerValorBR } from "../lib/numeros.js";
 import { ErroLeads, FILTRO_SEM_PARCEIRO } from "./leads.js";
+import { MOTIVOS_PERDA } from "./perdas.js";
 
 /** Período → modificador do datetime() do SQLite (valores fixos; nunca vêm da requisição). */
 export const PERIODOS = {
-  mes: { rotulo: "Este mês", modificador: "start of month" },
+  mes: { rotulo: "Mês atual", modificador: "start of month" },
+  "60d": { rotulo: "Últimos 60 dias", modificador: "-60 days" },
   "90d": { rotulo: "Últimos 90 dias", modificador: "-90 days" },
+  "120d": { rotulo: "Últimos 120 dias", modificador: "-120 days" },
   tudo: { rotulo: "Desde o início", modificador: null },
 };
+
+const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/;
+// O banco grava em UTC; o consultor pensa no horário de Brasília (UTC-3, sem horário de verão desde 2019).
+const BRASILIA = "-3 hours";
+const dataValida = (t) => DATA_ISO.test(t) && !Number.isNaN(Date.parse(`${t}T00:00:00Z`));
+const dataBR = (t) => t.split("-").reverse().join("/");
+
+/**
+ * Recorte de datas para uma coluna. Personalizado: de/ate em AAAA-MM-DD, dias inteiros (ate inclusivo).
+ * @returns {{ sql: string, args: any[], rotulo: string, id: string }}  sql começa com " AND " ou é vazio
+ */
+export function recortePeriodo({ periodo = "mes", de, ate } = {}, coluna = "created_at") {
+  if (periodo === "personalizado") {
+    if (!dataValida(String(de)) || !dataValida(String(ate))) throw new ErroLeads("Informe as datas inicial e final (AAAA-MM-DD).", 400);
+    if (de > ate) throw new ErroLeads("A data inicial precisa ser antes da final.", 400);
+    return {
+      id: "personalizado",
+      sql: ` AND datetime(${coluna}, ?) >= ? AND datetime(${coluna}, ?) < datetime(?, '+1 day')`,
+      args: [BRASILIA, `${de} 00:00:00`, BRASILIA, `${ate} 00:00:00`],
+      rotulo: `${dataBR(de)} a ${dataBR(ate)}`,
+    };
+  }
+  const p = PERIODOS[periodo];
+  if (!p) throw new ErroLeads(`Período inválido. Use ${[...Object.keys(PERIODOS), "personalizado"].join(", ")}.`, 400);
+  if (!p.modificador) return { id: periodo, sql: "", args: [], rotulo: p.rotulo };
+  return {
+    id: periodo,
+    sql: ` AND datetime(${coluna}, ?) >= datetime('now', ?, ?)`,
+    args: [BRASILIA, BRASILIA, p.modificador],
+    rotulo: p.rotulo,
+  };
+}
+
+/**
+ * Resumo por fase do funil, com conversão. Cada card conta até a fase em que está (ou em que estava ao ser
+ * perdido). "Chegaram" = cards que alcançaram a fase ou passaram dela; conversão da fase = chegaram nela ÷
+ * chegaram na anterior. Sem histórico de movimentação, considera que quem está numa fase passou pelas anteriores.
+ */
+export function resumoFases(cards) {
+  const indice = (f) => NOMES_FASES.indexOf(f);
+  const chegaram = NOMES_FASES.map((_, i) => cards.filter((c) => indice(c.perdido ? c.fase_ao_perder : c.fase) >= i).length);
+  return NOMES_FASES.map((fase, i) => ({
+    fase,
+    ativos: cards.filter((c) => !c.perdido && c.fase === fase).length,
+    perdidos: cards.filter((c) => c.perdido && c.fase_ao_perder === fase).length,
+    chegaram: chegaram[i],
+    conversao: i === 0 ? null : pct(chegaram[i], chegaram[i - 1]),
+  }));
+}
 
 /** Meta de lucro líquido mensal: configuração (META_LUCRO_MENSAL), padrão R$ 25.000. */
 export function metaLucroMensal() {
@@ -33,38 +85,50 @@ export function statusMed({ volumeReal, medReal, teto }) {
   return medReal > teto ? "acima" : "dentro";
 }
 
-export async function obterMetricas(db, { periodo = "mes" } = {}) {
-  const p = PERIODOS[periodo];
-  if (!p) throw new ErroLeads(`Período inválido. Use ${Object.keys(PERIODOS).join(", ")}.`, 400);
-  const filtro = p.modificador ? "WHERE created_at >= datetime('now', ?)" : "";
-  const argsPeriodo = p.modificador ? [p.modificador] : [];
+export async function obterMetricas(db, { periodo = "mes", de, ate } = {}) {
+  const recorte = recortePeriodo({ periodo, de, ate }, "created_at");
+  const recortePerda = recortePeriodo({ periodo, de, ate }, "perdido_em");
 
-  const [fases, parceiros, operando] = await Promise.all([
+  const [fases, parceiros, operando, perdas] = await Promise.all([
     db.execute({
-      sql: `SELECT status_kanban AS fase, COUNT(*) AS n FROM oportunidades ${filtro} GROUP BY status_kanban`,
-      args: argsPeriodo,
+      sql: `SELECT status_kanban AS fase, perdido_em IS NOT NULL AS perdido, fase_ao_perder
+            FROM oportunidades WHERE 1 = 1${recorte.sql}`,
+      args: recorte.args,
     }),
     db.execute({
       sql: `SELECT fornecedor_operacao AS fornecedor, COUNT(*) AS clientes,
               SUM(CASE WHEN status_kanban IN (?, ?) THEN 1 ELSE 0 END) AS em_operacao,
               SUM(CASE WHEN status_kanban IN (?, ?) THEN volume_real_mes ELSE 0 END) AS volume
-            FROM oportunidades GROUP BY fornecedor_operacao`,
+            FROM oportunidades WHERE perdido_em IS NULL GROUP BY fornecedor_operacao`,
       args: [...FASES_OPERACAO, ...FASES_OPERACAO],
     }),
     db.execute({
       sql: `SELECT id, nome_ou_razao_social, documento, fornecedor_operacao, status_kanban, volume_mensal,
                    volume_real_mes, med_real_mes, taxa_med_operacao, lucro_real_mes
-            FROM oportunidades WHERE status_kanban IN (?, ?)
+            FROM oportunidades WHERE status_kanban IN (?, ?) AND perdido_em IS NULL
             ORDER BY volume_real_mes DESC, id`,
       args: FASES_OPERACAO,
     }),
+    db.execute({
+      sql: `SELECT motivos_perda FROM oportunidades WHERE perdido_em IS NOT NULL${recortePerda.sql}`,
+      args: recortePerda.args,
+    }),
   ]);
 
-  // ---- funil (período) ----
-  const contagem = Object.fromEntries(fases.rows.map((r) => [r.fase, num(r.n)]));
-  const funil = NOMES_FASES.map((fase) => ({ fase, quantidade: contagem[fase] ?? 0 }));
-  const totalPeriodo = funil.reduce((s, f) => s + f.quantidade, 0);
-  const convertidos = funil.filter((f) => exigeFornecedor(f.fase)).reduce((s, f) => s + f.quantidade, 0);
+  // ---- funil e fases (cards que entraram no período) ----
+  const cards = fases.rows.map((r) => ({ fase: r.fase, perdido: Boolean(num(r.perdido)), fase_ao_perder: r.fase_ao_perder }));
+  const resumo = resumoFases(cards);
+  const funil = resumo.map((f) => ({ fase: f.fase, quantidade: f.ativos }));
+  const totalPeriodo = cards.length;
+  const convertidos = resumo[NOMES_FASES.findIndex((f) => exigeFornecedor(f))].chegaram;
+
+  // ---- perdas (marcadas no período) ----
+  const contagemMotivos = Object.fromEntries(MOTIVOS_PERDA.map((m) => [m.id, 0]));
+  for (const r of perdas.rows) {
+    let lista = [];
+    try { lista = JSON.parse(r.motivos_perda ?? "[]"); } catch { lista = []; }
+    for (const m of lista) if (m in contagemMotivos) contagemMotivos[m] += 1;
+  }
 
   // ---- contas em operação (retrato atual) ----
   const contas = operando.rows.map((r) => {
@@ -113,8 +177,13 @@ export async function obterMetricas(db, { periodo = "mes" } = {}) {
   });
 
   return {
-    periodo: { id: periodo, rotulo: p.rotulo },
+    periodo: { id: recorte.id, rotulo: recorte.rotulo },
     funil: { fases: funil, total: totalPeriodo, convertidos, conversao: pct(convertidos, totalPeriodo) },
+    fases: resumo,
+    perdas: {
+      total: perdas.rows.length,
+      motivos: MOTIVOS_PERDA.map((m) => ({ id: m.id, rotulo: m.rotulo, quantidade: contagemMotivos[m.id] })),
+    },
     operacao: {
       referencia: "último valor lançado em cada conta",
       contas_em_operacao: contas.length,

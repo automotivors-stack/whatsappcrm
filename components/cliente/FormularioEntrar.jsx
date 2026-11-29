@@ -6,7 +6,7 @@ import { useId, useState } from "react";
 import { authCliente, mensagemDeErro } from "../../lib/authCliente.js";
 import { Aviso, BotaoGoogle, CLASSE_BOTAO, CLASSE_CAMPO, Divisor } from "./Moldura.jsx";
 
-export default function FormularioEntrar({ googleAtivo, erroInicial = "" }) {
+export default function FormularioEntrar({ googleAtivo, erroInicial = "", okInicial = "" }) {
   const id = useId();
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
@@ -63,8 +63,12 @@ export default function FormularioEntrar({ googleAtivo, erroInicial = "" }) {
           <label htmlFor={`${id}-senha`} className="text-sm font-medium">Senha</label>
           <input id={`${id}-senha`} type="password" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} className={CLASSE_CAMPO} />
         </div>
+        {okInicial && !aviso && <Aviso tipo="ok">{okInicial}</Aviso>}
         <Aviso>{aviso}</Aviso>
         <button type="submit" disabled={ocupado} className={CLASSE_BOTAO}>{ocupado ? "Entrando…" : "Entrar"}</button>
+        <p className="-mt-1 text-center text-sm">
+          <a href="/esqueci-senha" className="text-slate-300 underline underline-offset-4 hover:text-white">Esqueci minha senha</a>
+        </p>
       </form>
 
       <p className="mt-6 text-center text-sm text-slate-300">

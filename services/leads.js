@@ -4,6 +4,7 @@
 import { NOMES_FASES, exigeFornecedor } from "../lib/kanban.js";
 import { FORNECEDORES } from "../lib/custosParceiros.js";
 import { ErroPrecificacao, montarPrecificacao } from "../lib/precificacao.js";
+import { MENSAGEM_LIMITE, limparTexto } from "../lib/textoLivre.js";
 
 export class ErroLeads extends Error {
   /** @param {object} [dados] campos extras devolvidos junto com { error } (ex.: a interação de falha) */
@@ -17,8 +18,23 @@ export class ErroLeads extends Error {
 export const FILTRO_SEM_PARCEIRO = "sem_parceiro";
 const CAMPOS_EDITAVEIS = [
   "status_kanban", "fornecedor_operacao", "dados_precificacao", "volume_real_mes", "med_real_mes", "lucro_real_mes",
-  "status_relacionamento",
+  "status_relacionamento", "observacoes", "link_proposta",
 ];
+
+/** Link da proposta: só http(s), até 2.000 caracteres; vazio apaga. */
+export function validarLinkProposta(valor) {
+  const t = String(valor ?? "").trim();
+  if (!t) return null;
+  let url;
+  try {
+    url = new URL(t);
+  } catch {
+    throw new ErroLeads("Link da proposta inválido: use um endereço completo, começando com https://", 400);
+  }
+  if (!["https:", "http:"].includes(url.protocol)) throw new ErroLeads("Link da proposta precisa começar com https://", 400);
+  if (t.length > 2000) throw new ErroLeads("Link da proposta muito longo.", 400);
+  return url.toString();
+}
 
 /** Modos do bot no contato. Só o consultor troca (pela ficha); mensagem do cliente nunca troca. */
 export const MODO_HUMANO = "pausado_humano";
@@ -33,6 +49,11 @@ function paraObjeto(linha) {
   const lead = { ...linha };
   lead.id = Number(lead.id);
   lead.saque_terceiros = lead.saque_terceiros === null ? null : Boolean(Number(lead.saque_terceiros));
+  try {
+    lead.motivos_perda = lead.motivos_perda ? JSON.parse(lead.motivos_perda) : null;
+  } catch {
+    lead.motivos_perda = null;
+  }
   try {
     lead.dados_site = lead.dados_site ? JSON.parse(lead.dados_site) : null;
   } catch {
@@ -49,8 +70,9 @@ function paraObjeto(linha) {
 /** Lista os cards (mais recentes primeiro). Filtros opcionais, todos parametrizados:
  *  status (uma das 7 fases), fornecedor ("Pushin Pay", "Kluubpay" ou "sem_parceiro") e
  *  busca (nome/razão social ou documento; com ou sem pontuação no documento). */
-export async function listarLeads(db, { status, fornecedor, busca } = {}) {
-  const where = [];
+export async function listarLeads(db, { status, fornecedor, busca, perdidos = false } = {}) {
+  // Perdidos saem do Kanban: a lista padrão traz só os ativos; perdidos=true traz só os perdidos.
+  const where = [perdidos ? "o.perdido_em IS NOT NULL" : "o.perdido_em IS NULL"];
   const args = [];
   if (status) {
     if (!NOMES_FASES.includes(status)) throw new ErroLeads("Fase inválida.", 400);
@@ -83,7 +105,7 @@ export async function listarLeads(db, { status, fornecedor, busca } = {}) {
     where.push(`(${condicoes.join(" OR ")})`);
   }
   const { rows } = await db.execute({
-    sql: `${SELECT_LEAD} ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY o.created_at DESC, o.id DESC`,
+    sql: `${SELECT_LEAD} WHERE ${where.join(" AND ")} ORDER BY ${perdidos ? "o.perdido_em DESC" : "o.created_at DESC"}, o.id DESC`,
     args,
   });
   return rows.map(paraObjeto);
@@ -247,6 +269,14 @@ export async function atualizarLead(db, entrada) {
       }
       sets.push("lucro_real_mes = ?");
       args.push(entrada.lucro_real_mes);
+    }
+    if (tem("link_proposta")) {
+      sets.push("link_proposta = ?");
+      args.push(validarLinkProposta(entrada.link_proposta));
+    }
+    if (tem("observacoes")) {
+      sets.push("observacoes = ?");
+      args.push(limparTexto(entrada.observacoes, MENSAGEM_LIMITE, { manterLinhas: true }) || null);
     }
     await tx.execute({ sql: `UPDATE oportunidades SET ${sets.join(", ")} WHERE id = ?`, args: [...args, id] });
     if (tem("status_relacionamento")) {
