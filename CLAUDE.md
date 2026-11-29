@@ -85,6 +85,9 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
   com a IA pausada (inclusive sem card, ex.: IA falhou no início) e o botão "Reativar IA" do consultor
 - `content/privacidade.js` + `app/(site)/privacidade`: Política de Privacidade em RASCUNHO (marcadores [preencher]/[confirmar]);
   enquanto `RASCUNHO = true` fica atrás da senha do painel (fora de `ROTAS_PUBLICAS`). Publicar só com o texto aprovado
+- `services/limpeza.js` + `app/api/cron/limpeza` + `vercel.json` (Cron diário, `CRON_SECRET`): limpeza de 60 dias aprovada em
+  29/11/2026 (perdidos, diagnósticos e contas recusados, conversas sem card); cards ativos nunca saem; `npm run limpeza`
+  simula (`tests/limpeza.test.js`). No OpenWA, `MESSAGE_RETENTION_DAYS=60` (`docs/deploy.md`, 2.1)
 - `scripts/vps/backup-openwa.sh` + `scripts/vps/religar-sessao.sh`: backup semanal da sessão do WhatsApp e religar a sessão no boot
   e depois do backup (o OpenWA não religa sozinho); instalação e restauração em `docs/deploy.md`, 2.1
 - `proxy.js` — usuário e senha (HTTP Basic) em tudo, menos a lista `ROTAS_PUBLICAS` (landing, webhook, telas do cliente e `/api/auth/`);
@@ -108,8 +111,10 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
    humana; o contato nasce com a IA pausada.
 2. **Transbordo humano:** contato `pausado_humano` nunca recebe resposta da IA; mensagem do cliente nunca reativa o bot.
    Só o consultor troca o modo (ficha). Falha da IA pausa o contato e alerta o consultor.
-3. **Webhook:** assinatura HMAC obrigatória; descarta `fromMe`, grupos e status; deduplicação por `messageId` na mesma
-   transação que grava a mensagem.
+3. **Webhook:** assinatura HMAC obrigatória; descarta `fromMe` no `message.received`, grupos e status; deduplicação por
+   `messageId` na mesma transação que grava a mensagem. `message.sent` (o consultor digitando no celular do bot, decidido
+   em 29/11/2026) só entra no histórico do card como `consultor`: contato com card, eco da IA/painel descartado, nunca
+   aciona a IA nem muda o modo do contato (`tests/envioCelular.test.js`).
 4. **Fornecedor:** Aprovado, Operando e Operando dentro das expectativas exigem `fornecedor_operacao` (HTTP 400).
    Trocar o fornecedor descarta a precificação.
 5. **Sigilo comercial:** proposta ao cliente mostra só a taxa negociada; nunca custo base, spread ou margem. A IA nunca

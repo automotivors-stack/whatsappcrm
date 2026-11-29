@@ -70,8 +70,96 @@ async function encaminharAoConsultor(ctx, telefone, motivo, mensagem) {
   console.info(`[triagem] ${mascarar(telefone)} encaminhado ao consultor`);
 }
 
+/** Janela em que uma mensagem enviada pelo sistema (IA ou painel) volta como eco no `message.sent`. */
+export const JANELA_ECO_MIN = 10;
+const esperarPadrao = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** A mensagem já está gravada como envio do sistema (resposta da IA ou disparo pelo painel)? */
+async function ehEcoDoSistema(db, telefone, conteudo) {
+  const janela = `-${JANELA_ECO_MIN} minutes`;
+  const { rows } = await db.execute({
+    sql: `SELECT 1 FROM mensagens_historico
+          WHERE phone_number = ? AND role IN ('assistant', 'consultor') AND content = ? AND created_at >= datetime('now', ?)
+          UNION ALL
+          SELECT 1 FROM interacoes_cliente i JOIN oportunidades o ON o.id = i.oportunidade_id
+          WHERE i.tipo = 'whatsapp_enviado' AND i.mensagem = ? AND i.created_at >= datetime('now', ?)
+            AND (i.destinatario = ? OR o.phone_number = ?)
+          LIMIT 1`,
+    args: [telefone, conteudo, janela, conteudo, janela, telefone, telefone],
+  });
+  return rows.length > 0;
+}
+
+/**
+ * `message.sent`: o que sai do celular do bot. O OpenWA manda esse evento também para o que a IA e o painel
+ * enviaram pela API; esses já estão no histórico e são descartados (eco). O resto foi o consultor digitando no
+ * celular: entra no histórico do card como "consultor". Só para contatos com card; nunca aciona a IA e nunca
+ * muda o modo do contato (regra 2: só o consultor troca, pela ficha).
+ */
+async function registrarEnvioDoCelular(ctx, msg) {
+  const { db } = ctx;
+  if (msg.fromMe !== true) return { acao: "ignorado_evento" };
+  if (!msg.id) return { acao: "ignorado_sem_id" };
+  if (msg.isGroup || msg.isStatusBroadcast || (msg.kind && msg.kind !== "individual")) {
+    return { acao: "ignorado_nao_individual" };
+  }
+  const telefone = telefoneDoChatId(msg.chatId) ?? telefoneDoChatId(msg.to);
+  if (!telefone) return { acao: "ignorado_sem_telefone" };
+  // Avisos ao consultor (aprovação, alertas) não são conversa com cliente.
+  if (ctx.adminNumero && mesmoTelefone(telefone, ctx.adminNumero)) return { acao: "ignorado_admin" };
+
+  const card = await db.execute({
+    sql: "SELECT 1 FROM contatos c WHERE c.phone_number = ? AND EXISTS (SELECT 1 FROM oportunidades o WHERE o.phone_number = c.phone_number)",
+    args: [telefone],
+  });
+  // Sem card: conversa pessoal ou de quem não virou cliente. Nada é gravado.
+  if (!card.rows.length) return { acao: "ignorado_sem_card" };
+
+  // Reentrega do mesmo evento pelo OpenWA: já tratado.
+  const visto = await db.execute({ sql: "SELECT 1 FROM eventos_processados WHERE message_id = ?", args: [msg.id] });
+  if (visto.rows.length) return { acao: "duplicado" };
+
+  const conteudo = msg.body ? String(msg.body) : `[${msg.type ?? "mensagem"}]`;
+  // O eco pode chegar antes de a IA ou o painel gravarem o envio: confere de novo depois de uma espera curta.
+  let eco = await ehEcoDoSistema(db, telefone, conteudo);
+  if (!eco) {
+    await (ctx.esperar ?? esperarPadrao)(ctx.esperaEcoMs ?? 4000);
+    eco = await ehEcoDoSistema(db, telefone, conteudo);
+  }
+  if (eco) {
+    await registrarEventoSeNovo(msg.id, "openwa", db);
+    return { acao: "ignorado_eco" };
+  }
+
+  const tx = await db.transaction("write");
+  try {
+    const novo = await tx.execute({
+      sql: "INSERT OR IGNORE INTO eventos_processados (message_id, provider) VALUES (?, 'openwa')",
+      args: [msg.id],
+    });
+    if (novo.rowsAffected === 0) {
+      await tx.rollback();
+      return { acao: "duplicado" };
+    }
+    await tx.execute({
+      sql: "INSERT INTO mensagens_historico (phone_number, role, content) VALUES (?, 'consultor', ?)",
+      args: [telefone, conteudo],
+    });
+    await tx.execute({ sql: "UPDATE contatos SET updated_at = CURRENT_TIMESTAMP WHERE phone_number = ?", args: [telefone] });
+    await tx.commit();
+  } catch (erro) {
+    if (!tx.closed) await tx.rollback();
+    throw erro;
+  } finally {
+    tx.close();
+  }
+  console.info(`[webhook] mensagem do consultor pelo celular para ${mascarar(telefone)} registrada`);
+  return { acao: "salvo_consultor" };
+}
+
 export async function processarEventoOpenWA(ctx, payload) {
   const { db } = ctx;
+  if (payload?.event === "message.sent") return registrarEnvioDoCelular(ctx, payload.data ?? {});
   if (payload?.event !== "message.received") return { acao: "ignorado_evento" };
 
   const msg = payload.data ?? {};
