@@ -4,7 +4,9 @@
 // auditoria operacional e linha do tempo de interações.
 
 import { useEffect, useMemo, useState } from "react";
-import { FASES, FASES_OPERACAO, exigeFornecedor } from "../lib/kanban.js";
+import { FASES, FASES_OPERACAO, FASE_SEM_PERFIL, exigeFornecedor } from "../lib/kanban.js";
+import { estadoContato, paraCampoBrasilia } from "../lib/proximoContato.js";
+import { Bolinha, RotuloContato } from "./MarcadorContato.jsx";
 import { FORNECEDORES, KLUUBPAY, PUSHIN_PAY, VERSAO_TABELA_CUSTOS, itemDeCusto, rotuloVersaoTabela } from "../lib/custosParceiros.js";
 import { linhasDaMesa } from "../lib/precificacao.js";
 import { comSinal, dataHora, dinheiro, lerDecimal, paraCampo, percentual } from "../lib/formato.js";
@@ -118,6 +120,8 @@ export default function ClientDetailView({ leadId, faseDesejada, onFechar, onAtu
   const [operacao, setOperacao] = useState({ volume: "", med: "", lucro: "" });
   const [observacoes, setObservacoes] = useState("");
   const [linkProposta, setLinkProposta] = useState("");
+  const [proximo, setProximo] = useState("");
+  const [transacoes, setTransacoes] = useState("");
 
   useEffect(() => {
     let ativo = true;
@@ -130,6 +134,8 @@ export default function ClientDetailView({ leadId, faseDesejada, onFechar, onAtu
         setMesa(campoInicialPrecificacao(dados.lead));
         setObservacoes(dados.lead.observacoes ?? "");
         setLinkProposta(dados.lead.link_proposta ?? "");
+        setProximo(paraCampoBrasilia(dados.lead.proximo_contato_em));
+        setTransacoes(dados.lead.transacoes_dia == null ? "" : String(dados.lead.transacoes_dia));
         setOperacao({
           volume: paraCampo(dados.lead.volume_real_mes),
           med: paraCampo(dados.lead.med_real_mes),
@@ -200,7 +206,18 @@ export default function ClientDetailView({ leadId, faseDesejada, onFechar, onAtu
       setMensagem({ tipo: "erro", texto: `Selecione o fornecedor antes de mover para "${fase}".` });
       return;
     }
-    await salvar({ status_kanban: fase }, `Movido para "${fase}".`);
+    // Data digitada e ainda não salva vai junto: o servidor exige próximo contato futuro para mudar de fase.
+    const corpo = { status_kanban: fase };
+    if (proximo && proximo !== paraCampoBrasilia(lead.proximo_contato_em)) corpo.proximo_contato_em = proximo;
+    await salvar(corpo, `Movido para "${fase}".`);
+  }
+
+  async function salvarProximo() {
+    if (!proximo) {
+      setMensagem({ tipo: "erro", texto: "Informe a data e o horário do próximo contato." });
+      return;
+    }
+    await salvar({ proximo_contato_em: proximo }, "Próximo contato salvo.");
   }
 
   // Valores digitados → números (NaN = inválido).
@@ -425,6 +442,47 @@ export default function ClientDetailView({ leadId, faseDesejada, onFechar, onAtu
                     })}
                   </div>
                 </fieldset>
+                {lead.status_kanban !== FASE_SEM_PERFIL && (
+                  <div className="text-sm">
+                    <label htmlFor="ficha-proximo" className="mb-1 flex items-center gap-2 font-medium text-slate-700">
+                      Próximo contato
+                      <Bolinha cor={estadoContato(lead.proximo_contato_em).cor} titulo={estadoContato(lead.proximo_contato_em).rotulo} />
+                      <RotuloContato valor={lead.proximo_contato_em} />
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        id="ficha-proximo" type="datetime-local" value={proximo} onChange={(e) => setProximo(e.target.value)}
+                        className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2 py-1.5"
+                      />
+                      <button
+                        type="button" onClick={salvarProximo}
+                        disabled={salvando || !proximo || proximo === paraCampoBrasilia(lead.proximo_contato_em)}
+                        className="rounded-md bg-slate-900 px-3 py-1.5 font-medium text-white disabled:opacity-40"
+                      >
+                        Salvar data
+                      </button>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-500">Horário de Brasília. Obrigatório para mudar o card de fase.</p>
+                  </div>
+                )}
+                <div className="text-sm">
+                  <label htmlFor="ficha-transacoes" className="mb-1 block font-medium text-slate-700">Transações por dia</label>
+                  <div className="flex gap-2">
+                    <input
+                      id="ficha-transacoes" type="number" min="0" step="1" inputMode="numeric" value={transacoes}
+                      onChange={(e) => setTransacoes(e.target.value)}
+                      className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2 py-1.5"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => salvar({ transacoes_dia: transacoes === "" ? null : Number(transacoes) }, "Transações por dia salvas.")}
+                      disabled={salvando || transacoes === (lead.transacoes_dia == null ? "" : String(lead.transacoes_dia))}
+                      className="rounded-md bg-slate-900 px-3 py-1.5 font-medium text-white disabled:opacity-40"
+                    >
+                      Salvar
+                    </button>
+                  </div>
+                </div>
               </div>
 
               {faseDesejada && lead.status_kanban !== faseDesejada && (

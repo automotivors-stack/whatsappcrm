@@ -48,7 +48,11 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
 - `app/api/webhooks/whatsapp` → `services/webhookOpenwa.js` (assinatura HMAC) → `services/processarMensagem.js`
 - `services/aiDiagnosticService.js` (IA, saída estruturada) · `services/agente.js` (ponto de entrada)
 - `services/aprovacao.js` (pendências, SIM/NÃO, `decidirPendencia`) · `app/api/aprovacoes` (fallback no painel)
-- `services/leads.js` + `app/api/leads` (Kanban, dossiê, interações) · `lib/kanban.js` (7 fases)
+- `services/leads.js` + `app/api/leads` (Kanban, dossiê, interações) · `lib/kanban.js` (9 fases: 7 do funil + "Pipeline futuro"
+  e "Sem perfil", fora do funil; o Dashboard conta esses cards até `fase_ao_sair`; "Sem perfil" sai na limpeza após 60 dias)
+- Próximo contato (29/11/2026, migração 13): `lib/proximoContato.js` (marcador verde/amarelo/vermelho/cinza com texto, ordem
+  por urgência na fase), `components/MarcadorContato.jsx`, `components/DefinirProximoContato.jsx` (janela ao arrastar).
+  Capa do card: empresa, contato, telefone, e-mail, próximo contato, transações/dia e fornecedor (`tests/proximoContato.test.js`)
 - `lib/custosParceiros.js` (tabelas de custo) · `lib/precificacao.js` (spread) · `lib/proposta.js` (texto ao cliente)
 - `services/comunicacao.js` + `app/api/whatsapp/send`, `app/api/email/send` (disparos)
 - `services/dashboard.js` + `app/api/dashboard/metrics` · `app/(crm)/kanban`, `app/(crm)/dashboard`, `components/`
@@ -129,6 +133,9 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
    `interacoes_cliente` (`sucesso`, `falha` ou `incerto`).
 
 ## Decisões já tomadas (não reabrir sem o consultor)
+
+- Próximo contato (29/11/2026): **nenhum card muda de fase sem data e horário futuros** (exceto para "Sem perfil"); o
+  cadastro manual exige a data; card do bot nasce sem data (cinza, "Definir contato"). Vermelho assim que passa do horário.
 
 - Grafia do parceiro no sistema: **Kluubpay** (não confirmada; o manual e mensagens usam "KlubbPay").
 - Pushin Pay: cartão só **Visa e Mastercard**; fixo de **R$ 0,35 por parcela** (venda em Nx = 0,35 × N); crédito D+1

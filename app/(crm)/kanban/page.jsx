@@ -1,7 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FASES, exigeFornecedor } from "../../../lib/kanban.js";
+import { FASES, FASE_SEM_PERFIL, exigeFornecedor, exigeProximoContato } from "../../../lib/kanban.js";
+import { compararUrgencia, estadoContato } from "../../../lib/proximoContato.js";
+import { formatarTelefone } from "../../../lib/telefone.js";
+import { Bolinha, RotuloContato } from "../../../components/MarcadorContato.jsx";
+import DefinirProximoContato from "../../../components/DefinirProximoContato.jsx";
 import { KLUUBPAY, PUSHIN_PAY } from "../../../lib/custosParceiros.js";
 import ClientDetailView, { BadgeFornecedor } from "../../../components/ClientDetailView.jsx";
 import AprovacoesPendentes from "../../../components/AprovacoesPendentes.jsx";
@@ -24,6 +28,36 @@ function passaNoFiltro(lead, filtro) {
   return lead.fornecedor_operacao === filtro;
 }
 
+/** Capa do card: empresa, contato, telefone, e-mail, próximo contato (com a bolinha), transações/dia e fornecedor. */
+function CapaCard({ lead, agora, semMarcador }) {
+  const e = estadoContato(lead.proximo_contato_em, agora);
+  const contato = lead.nome_contato ?? lead.nome_perfil;
+  const telefone = lead.whatsapp_contato ?? lead.phone_number;
+  return (
+    <>
+      <div className="flex items-start justify-between gap-2">
+        <p className="truncate text-sm font-semibold text-slate-900">{lead.nome_ou_razao_social ?? "Sem nome"}</p>
+        {!semMarcador && <Bolinha cor={e.cor} titulo={`Próximo contato: ${e.rotulo}`} />}
+      </div>
+      {contato && <p className="truncate text-xs text-slate-700">{contato}</p>}
+      {telefone && <p className="truncate text-xs text-slate-600 tabular-nums">{formatarTelefone(telefone)}</p>}
+      {lead.email_contato && <p className="truncate text-xs text-slate-600">{lead.email_contato}</p>}
+      {!semMarcador && (
+        <p className="mt-1.5 flex flex-wrap items-center gap-1 text-xs text-slate-600">
+          <span>Próximo contato:</span>
+          <RotuloContato valor={lead.proximo_contato_em} agora={agora} />
+        </p>
+      )}
+      {lead.transacoes_dia != null && (
+        <p className="mt-1 text-xs text-slate-600">Transações/dia: <span className="tabular-nums">{Number(lead.transacoes_dia).toLocaleString("pt-BR")}</span></p>
+      )}
+      <div className="mt-2">
+        <BadgeFornecedor fornecedor={lead.fornecedor_operacao} />
+      </div>
+    </>
+  );
+}
+
 export default function KanbanPage() {
   const [leads, setLeads] = useState([]);
   const [carregando, setCarregando] = useState(true);
@@ -34,6 +68,13 @@ export default function KanbanPage() {
   const [aviso, setAviso] = useState(null);
   const [arrastando, setArrastando] = useState(null);
   const [colunaAlvo, setColunaAlvo] = useState(null);
+  const [pedindoData, setPedindoData] = useState(null); // { lead, fase }
+  // Relógio do Kanban: as cores mudam sozinhas (amarelo → vermelho quando passa do horário).
+  const [agora, setAgora] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setAgora(new Date()), 60_000);
+    return () => clearInterval(t);
+  }, []);
 
   const carregar = useCallback(async () => {
     try {
@@ -82,6 +123,12 @@ export default function KanbanPage() {
       if (exigeFornecedor(fase) && !lead.fornecedor_operacao) {
         setAberto({ id, faseDesejada: fase });
         setAviso({ tipo: "atencao", texto: `Escolha o fornecedor para mover "${lead.nome_ou_razao_social ?? "o lead"}" para ${fase}.` });
+        return;
+      }
+      // Nenhum card muda de fase sem data e horário futuros do próximo contato (exceto para "Sem perfil").
+      const situacao = estadoContato(lead.proximo_contato_em).estado;
+      if (exigeProximoContato(fase) && (situacao === "sem_data" || situacao === "atrasado")) {
+        setPedindoData({ lead, fase });
         return;
       }
       const anterior = lead.status_kanban;
@@ -163,9 +210,11 @@ export default function KanbanPage() {
         </div>
       ) : (
         <div className="quadro-rolagem flex-1 overflow-x-auto px-4 py-4 sm:px-6">
-          <div className="flex min-w-[1750px] flex-nowrap gap-3">
+          <div className="flex min-w-[2250px] flex-nowrap gap-3">
             {FASES.map((fase, indice) => {
-              const cards = visiveis.filter((l) => l.status_kanban === fase.id);
+              // De cima para baixo: atrasados, sem data, hoje e agendados (o mais próximo primeiro).
+              const cards = visiveis.filter((l) => l.status_kanban === fase.id).sort((a, b) => compararUrgencia(a, b, agora));
+              const semPerfil = fase.id === FASE_SEM_PERFIL;
               const alvo = colunaAlvo === fase.id;
               return (
                 <section
@@ -212,16 +261,7 @@ export default function KanbanPage() {
                             arrastando === lead.id ? "opacity-50" : ""
                           }`}
                         >
-                          <p className="truncate text-sm font-medium text-slate-900">
-                            {lead.nome_ou_razao_social ?? "Sem nome"}
-                          </p>
-                          {lead.documento && <p className="truncate text-xs text-slate-500">{lead.documento}</p>}
-                          {lead.volume_mensal && (
-                            <p className="mt-1 text-xs text-slate-600">Volume: {lead.volume_mensal}/mês</p>
-                          )}
-                          <div className="mt-2">
-                            <BadgeFornecedor fornecedor={lead.fornecedor_operacao} />
-                          </div>
+                          <CapaCard lead={lead} agora={agora} semMarcador={semPerfil} />
                         </button>
                       </li>
                     ))}
@@ -232,6 +272,23 @@ export default function KanbanPage() {
             })}
           </div>
         </div>
+      )}
+
+      {pedindoData && (
+        <DefinirProximoContato
+          lead={pedindoData.lead}
+          fase={pedindoData.fase}
+          onCancelar={() => setPedindoData(null)}
+          onConfirmar={async (valor) => {
+            try {
+              substituir(await patchLead({ id: pedindoData.lead.id, status_kanban: pedindoData.fase, proximo_contato_em: valor }));
+              setPedindoData(null);
+              return null;
+            } catch (e) {
+              return e.message;
+            }
+          }}
+        />
       )}
 
       {aberto && (
