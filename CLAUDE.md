@@ -78,6 +78,9 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
 - Agenda do card (caminho simples, 29/11/2026): `lib/agenda.js` + `services/compromissos.js` + `components/AgendaCard.jsx`
   (migração 12, tabela `compromissos`). Consultor digita no horário de Brasília, guardamos em UTC; botão "Google Agenda"
   (link preenchido) e arquivo `.ics` (`/api/compromissos/[id]/ics`). Sem sincronização de volta (`tests/agenda.test.js`)
+- E-mails da área do cliente (`lib/emailsCliente.js`): "Esqueci a senha" (`/esqueci-senha` → link do Better Auth →
+  `/redefinir-senha`, 1 h, derruba as outras sessões) e "acesso liberado" (só na passagem para liberado). Ligam sozinhos com
+  `RESEND_API_KEY` + `RESEND_FROM_EMAIL`; sem eles a tela oferece o WhatsApp (`tests/senha.test.js`)
 - `services/contatosPausados.js` + `app/api/contatos-pausados` + `components/ContatosPausados.jsx`: lista no Kanban os contatos
   com a IA pausada (inclusive sem card, ex.: IA falhou no início) e o botão "Reativar IA" do consultor
 - `content/privacidade.js` + `app/(site)/privacidade`: Política de Privacidade em RASCUNHO (marcadores [preencher]/[confirmar]);

@@ -42,7 +42,10 @@ export async function listarContas(db) {
  * @param {{ decisao: "liberar"|"recusar", oportunidadeId?: number|null }} entrada
  *   oportunidadeId opcional: sem card, o cliente vê só a conta liberada e o aviso de que o andamento aparece depois.
  */
-export async function decidirConta(db, id, entrada) {
+/**
+ * @param {{ avisar?: (conta: object) => Promise<void> }} [opcoes]  avisar: e-mail de acesso liberado (melhor esforço)
+ */
+export async function decidirConta(db, id, entrada, { avisar } = {}) {
   if (!entrada || typeof entrada !== "object") throw new ErroLeads("Corpo inválido.", 400);
   const { decisao } = entrada;
   if (decisao !== "liberar" && decisao !== "recusar") throw new ErroLeads('Informe decisao: "liberar" ou "recusar".', 400);
@@ -56,6 +59,8 @@ export async function decidirConta(db, id, entrada) {
     if (!existe.rows.length) throw new ErroLeads("Card não encontrado.", 404);
   }
 
+  const anterior = await db.execute({ sql: "SELECT status_acesso FROM cliente_usuarios WHERE id = ?", args: [contaId] });
+  const antes = anterior.rows[0]?.status_acesso ?? null;
   const r = await db.execute({
     sql: `UPDATE cliente_usuarios SET status_acesso = ?, oportunidade_id = ?, decidido_em = CURRENT_TIMESTAMP,
             "updatedAt" = CURRENT_TIMESTAMP
@@ -67,7 +72,25 @@ export async function decidirConta(db, id, entrada) {
     // Recusada: encerra as sessões abertas.
     await db.execute({ sql: `DELETE FROM cliente_sessoes WHERE "userId" = ?`, args: [contaId] });
   }
-  return paraConta(r.rows[0]);
+  const conta = paraConta(r.rows[0]);
+  // Só avisa quem passou a ter acesso agora (pendente/recusado → liberado), nunca a cada "Salvar e liberar".
+  if (decisao === "liberar" && antes !== "liberado" && avisar) {
+    try {
+      await avisar(conta);
+    } catch (e) {
+      console.error(`[contas] e-mail de acesso liberado não enviado: ${e?.message ?? e}`);
+    }
+  }
+  return conta;
+}
+
+/** E-mail "seu acesso foi liberado" pelo Resend. */
+export async function avisarAcessoLiberado(conta, { enviar } = {}) {
+  const { emailAcessoLiberado } = await import("../lib/emailsCliente.js");
+  const envio = enviar ?? (await import("./emailService.js")).enviarEmail;
+  const base = String(process.env.BETTER_AUTH_URL ?? "").replace(/\/+$/, "");
+  const e = emailAcessoLiberado({ nome: conta.nome, url: `${base}/entrar` });
+  await envio({ para: conta.email, assunto: e.assunto, html: e.html, texto: e.texto });
 }
 
 /**

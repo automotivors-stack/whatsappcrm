@@ -54,8 +54,8 @@ test("sem senha, só as exceções explícitas abrem; todo o resto responde 401"
     }
   }
   assert.deepEqual(abertas.sort(), [
-    "GET /", "GET /api/auth/1", "GET /cadastro", "GET /cliente", "GET /entrar",
-    "HEAD /", "HEAD /cadastro", "HEAD /cliente", "HEAD /entrar",
+    "GET /", "GET /api/auth/1", "GET /cadastro", "GET /cliente", "GET /entrar", "GET /esqueci-senha", "GET /redefinir-senha",
+    "HEAD /", "HEAD /cadastro", "HEAD /cliente", "HEAD /entrar", "HEAD /esqueci-senha", "HEAD /redefinir-senha",
     "POST /api/auth/1", "POST /api/webhooks/whatsapp",
   ]);
 });
