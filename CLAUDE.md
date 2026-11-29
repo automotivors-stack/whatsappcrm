@@ -136,6 +136,8 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
   PJ ou PF, parceiro atual e taxas, limite por venda, limite de saque diário, integração (API ou nosso checkout), com as
   frases do consultor em `PERGUNTAS_SECUNDARIAS`. Documento, nº de transações, MED e saque para terceiros não são perguntados
   (só registrados se o lead contar; sem MED declarada o dashboard não tem teto de MED) (`DIAGNOSTICO_OBRIGATORIOS` muda); secundários ficam "Não informado / A apurar". Encerramento com texto fixo no código.
+- Boas-vindas da triagem (29/11/2026): "assistente virtual do Alexandre, especialista em meios de pagamento da Pushin Pay".
+  Texto fixo escolhido pelo consultor; a IA continua sem citar fornecedores (regra 5).
 - IA: modelo padrão `claude-sonnet-5-5` (`AGENTE_MODELO`), esforço `low`, fallback do servidor em recusa.
 - Lucro do mês é lançado pelo consultor (`lucro_real_mes`); não há cálculo automático (falta o mix de produtos) nem
   histórico mês a mês. Meta em `META_LUCRO_MENSAL` (padrão 25000). Teto de MED = taxa declarada no diagnóstico.

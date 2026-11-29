@@ -43,7 +43,7 @@ const paraConsultor = () => enviados.filter((e) => e.chatId === `${ADMIN}@c.us`)
 test("primeira mensagem direta: boas-vindas fixas com as 3 opções, sem chamar a IA", async () => {
   await processarEventoOpenWA(ctx(), msg("Boa tarde"));
   assert.deepEqual(paraLead(), [MENSAGEM_BOAS_VINDAS]);
-  assert.match(MENSAGEM_BOAS_VINDAS, /assistente virtual do Alexandre/);
+  assert.match(MENSAGEM_BOAS_VINDAS, /assistente virtual do Alexandre, especialista em meios de pagamento da Pushin Pay/);
   assert.equal((await contato()).triagem, "menu");
   assert.equal(chamadasModelo, 0);
 });
