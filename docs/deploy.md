@@ -137,18 +137,32 @@ Esperado `201`. Para **trocar o segredo**: apague o webhook antigo no painel do 
 três comandos acima e atualize a Vercel. Teste pelo botão ▶ do webhook no painel: `503` = falta
 `OPENWA_WEBHOOK_SECRET` no deploy (faça o Redeploy); `401` = segredo diferente entre servidor e Vercel.
 
-#### Backup automático da sessão
+#### Backup automático e religar a sessão
 
-`scripts/vps/backup-openwa.sh`: todo domingo às 3h para o OpenWA por alguns segundos, copia o volume
-`openwa_openwa-data` para `/root/backups` e guarda os 8 últimos. Para instalar, cole no servidor (o texto codificado é
-o próprio script, porque o repositório do CRM é privado e a VPS não o baixa):
+O OpenWA **não religa a sessão do WhatsApp sozinho** quando o container reinicia (visto em 28/11/2026: depois do
+backup e do reboot a sessão ficou "Desconectada"). Por isso há dois scripts:
+
+- `scripts/vps/religar-sessao.sh`: espera o OpenWA responder e chama `POST /api/sessions/<id>/start`. Roda no boot do
+  servidor (`@reboot`) e no fim do backup.
+- `scripts/vps/backup-openwa.sh`: domingo às 3h (horário do servidor, UTC) para o OpenWA, copia o volume
+  `openwa_openwa-data` para `/root/backups` (guarda os 8 últimos), religa o OpenWA e a sessão.
+
+Instalar (como root; o texto codificado é o próprio script, porque o repositório do CRM é privado):
 
 ```bash
-echo 'IyEvdXNyL2Jpbi9lbnYgYmFzaAojIEJhY2t1cCBkYSBzZXNzw6NvIGRvIFdoYXRzQXBwICh2b2x1bWUgZG8gT3BlbldBKSBuYSBWUFMuIFJvZGEgcGVsbyBjcm9uIChkb21pbmdvLCAzaCkgZSBndWFyZGEgb3MgOCDDumx0aW1vcy4KIyBPIE9wZW5XQSBmaWNhIHBhcmFkbyBhbGd1bnMgc2VndW5kb3MgZHVyYW50ZSBhIGPDs3BpYSwgcGFyYSBvIGFycXVpdm8gc2FpciBjb25zaXN0ZW50ZS4KIyBJbnN0YWxhw6fDo28gZSByZXN0YXVyYcOnw6NvOiBkb2NzL2RlcGxveS5tZCwgc2XDp8OjbyAiMi4xIENvbW8gYSBWUFMgZm9pIG1vbnRhZGEiLgpzZXQgLWV1byBwaXBlZmFpbAoKUEFTVEE9L3Jvb3QvYmFja3VwcwpWT0xVTUU9b3BlbndhX29wZW53YS1kYXRhCkNPTVBPU0VfRElSPS9vcHQvb3BlbndhCk1BTlRFUj04Cgpta2RpciAtcCAiJFBBU1RBIgpjaG1vZCA3MDAgIiRQQVNUQSIKQVJRVUlWTz0iJFBBU1RBL29wZW53YS0kKGRhdGUgKyVGLSVIJU0pLnRhci5neiIKCmNkICIkQ09NUE9TRV9ESVIiCmRvY2tlciBjb21wb3NlIHN0b3AKIyBSZWxpZ2EgbyBPcGVuV0EgbWVzbW8gc2UgYSBjw7NwaWEgZmFsaGFyLgp0cmFwICdkb2NrZXIgY29tcG9zZSBzdGFydCA+L2Rldi9udWxsJyBFWElUCmRvY2tlciBydW4gLS1ybSAtdiAiJFZPTFVNRSI6L2RhZG9zOnJvIC12ICIkUEFTVEEiOi9iYWNrdXAgYWxwaW5lIFwKICB0YXIgY3pmICIvYmFja3VwLyQoYmFzZW5hbWUgIiRBUlFVSVZPIikiIC1DIC9kYWRvcyAuCmNobW9kIDYwMCAiJEFSUVVJVk8iCgojIE1hbnTDqW0gc8OzIG9zICRNQU5URVIgbWFpcyByZWNlbnRlcy4KbHMgLTF0ICIkUEFTVEEiL29wZW53YS0qLnRhci5neiB8IHRhaWwgLW4gKyQoKE1BTlRFUiArIDEpKSB8IHhhcmdzIC1yIHJtIC1mCmVjaG8gIiQoZGF0ZSAnKyVGICVUJykgYmFja3VwIG9rOiAkQVJRVUlWTyAoJChkdSAtaCAiJEFSUVVJVk8iIHwgY3V0IC1mMSkpIgo=' | base64 -d > /usr/local/bin/backup-openwa.sh && chmod 700 /usr/local/bin/backup-openwa.sh && echo '0 3 * * 0 root /usr/local/bin/backup-openwa.sh >> /var/log/backup-openwa.log 2>&1' > /etc/cron.d/backup-openwa && /usr/local/bin/backup-openwa.sh
+echo 'IyEvdXNyL2Jpbi9lbnYgYmFzaAojIExpZ2EgYSBzZXNzw6NvIGRvIFdoYXRzQXBwIGRvIGJvdCBubyBPcGVuV0EuIE8gT3BlbldBIG7Do28gcmVsaWdhIHNlc3PDtWVzIHNvemluaG8gcXVhbmRvIG8gY29udGFpbmVyIHJlaW5pY2lhCiMgKHZpc3RvIGVtIDI4LzExLzIwMjYpOiBlc3RlIHNjcmlwdCByb2RhIG5vIGJvb3QgZG8gc2Vydmlkb3IgKGNyb24gQHJlYm9vdCkgZSBubyBmaW0gZG8gYmFja3VwIHNlbWFuYWwuCiMgU2VtIHNlZ3JlZG8gbmVzdGUgYXJxdWl2bzogYSBjaGF2ZSDDqSBsaWRhIGRlIGRlbnRybyBkbyBjb250YWluZXIgbmEgaG9yYS4Kc2V0IC11byBwaXBlZmFpbAoKU0VTU0FPPSIkezE6LWRkYTAyOTg2LTM4ODktNDZlOS05MDMzLTRkNDAzMzAyNzRmYX0iICAgIyBjcm0tYm90IChkb2NzL2RlcGxveS5tZCwgMi4xKQpVUkw9aHR0cDovLzEyNy4wLjAuMToyNzg1CgojIEVzcGVyYSBvIE9wZW5XQSByZXNwb25kZXIgKGF0w6kgNSBtaW51dG9zKS4KZm9yIF8gaW4gJChzZXEgMSA2MCk7IGRvCiAgY3VybCAtZnMgIiRVUkwvYXBpL2hlYWx0aCIgPi9kZXYvbnVsbCAyPiYxICYmIGJyZWFrCiAgc2xlZXAgNQpkb25lCgpLPSQoZG9ja2VyIGV4ZWMgb3BlbndhLWFwaSBjYXQgL2FwcC9kYXRhLy5hcGkta2V5IDI+L2Rldi9udWxsIHwgdHIgLWQgJ1s6c3BhY2U6XScpCmlmIFsgLXogIiRLIiBdOyB0aGVuCiAgZWNobyAiJChkYXRlICcrJUYgJVQnKSByZWxpZ2FyIHNlc3PDo286IGNoYXZlIGRvIE9wZW5XQSBuw6NvIGVuY29udHJhZGEiCiAgZXhpdCAxCmZpCkNPRElHTz0kKGN1cmwgLXMgLW8gL2Rldi9udWxsIC13ICIle2h0dHBfY29kZX0iIC1YIFBPU1QgLUggIlgtQVBJLUtleTogJEsiICIkVVJML2FwaS9zZXNzaW9ucy8kU0VTU0FPL3N0YXJ0IikKZWNobyAiJChkYXRlICcrJUYgJVQnKSByZWxpZ2FyIHNlc3PDo28gJFNFU1NBTzogSFRUUCAkQ09ESUdPIgo=' | base64 -d > /usr/local/bin/religar-sessao.sh && chmod 700 /usr/local/bin/religar-sessao.sh && echo ok-religar
 ```
 
-O último trecho já roda um backup na hora; o esperado é `backup ok: /root/backups/openwa-….tar.gz`. Para levar uma
-cópia ao seu computador (rodar no **seu** terminal, não no servidor):
+```bash
+echo 'IyEvdXNyL2Jpbi9lbnYgYmFzaAojIEJhY2t1cCBkYSBzZXNzw6NvIGRvIFdoYXRzQXBwICh2b2x1bWUgZG8gT3BlbldBKSBuYSBWUFMuIFJvZGEgcGVsbyBjcm9uIChkb21pbmdvLCAzaCkgZSBndWFyZGEgb3MgOCDDumx0aW1vcy4KIyBPIE9wZW5XQSBmaWNhIHBhcmFkbyBhbGd1bnMgc2VndW5kb3MgZHVyYW50ZSBhIGPDs3BpYSwgcGFyYSBvIGFycXVpdm8gc2FpciBjb25zaXN0ZW50ZS4KIyBJbnN0YWxhw6fDo28gZSByZXN0YXVyYcOnw6NvOiBkb2NzL2RlcGxveS5tZCwgc2XDp8OjbyAiMi4xIENvbW8gYSBWUFMgZm9pIG1vbnRhZGEiLgpzZXQgLWV1byBwaXBlZmFpbAoKUEFTVEE9L3Jvb3QvYmFja3VwcwpWT0xVTUU9b3BlbndhX29wZW53YS1kYXRhCkNPTVBPU0VfRElSPS9vcHQvb3BlbndhCk1BTlRFUj04Cgpta2RpciAtcCAiJFBBU1RBIgpjaG1vZCA3MDAgIiRQQVNUQSIKQVJRVUlWTz0iJFBBU1RBL29wZW53YS0kKGRhdGUgKyVGLSVIJU0pLnRhci5neiIKCmNkICIkQ09NUE9TRV9ESVIiCmRvY2tlciBjb21wb3NlIHN0b3AKIyBSZWxpZ2EgbyBPcGVuV0EgZSBhIHNlc3PDo28gZG8gV2hhdHNBcHAgbWVzbW8gc2UgYSBjw7NwaWEgZmFsaGFyIChvIE9wZW5XQSBuw6NvIHJlbGlnYSBhIHNlc3PDo28gc296aW5obykuCnRyYXAgJ2RvY2tlciBjb21wb3NlIHN0YXJ0ID4vZGV2L251bGw7IC91c3IvbG9jYWwvYmluL3JlbGlnYXItc2Vzc2FvLnNoJyBFWElUCmRvY2tlciBydW4gLS1ybSAtdiAiJFZPTFVNRSI6L2RhZG9zOnJvIC12ICIkUEFTVEEiOi9iYWNrdXAgYWxwaW5lIFwKICB0YXIgY3pmICIvYmFja3VwLyQoYmFzZW5hbWUgIiRBUlFVSVZPIikiIC1DIC9kYWRvcyAuCmNobW9kIDYwMCAiJEFSUVVJVk8iCgojIE1hbnTDqW0gc8OzIG9zICRNQU5URVIgbWFpcyByZWNlbnRlcy4KbHMgLTF0ICIkUEFTVEEiL29wZW53YS0qLnRhci5neiB8IHRhaWwgLW4gKyQoKE1BTlRFUiArIDEpKSB8IHhhcmdzIC1yIHJtIC1mCmVjaG8gIiQoZGF0ZSAnKyVGICVUJykgYmFja3VwIG9rOiAkQVJRVUlWTyAoJChkdSAtaCAiJEFSUVVJVk8iIHwgY3V0IC1mMSkpIgo=' | base64 -d > /usr/local/bin/backup-openwa.sh && chmod 700 /usr/local/bin/backup-openwa.sh && echo ok-backup
+```
+
+```bash
+rm -f /etc/cron.d/backup-openwa && printf '@reboot root sleep 30 && /usr/local/bin/religar-sessao.sh >> /var/log/religar-sessao.log 2>&1\n0 3 * * 0 root /usr/local/bin/backup-openwa.sh >> /var/log/backup-openwa.log 2>&1\n' > /etc/cron.d/openwa && chmod 644 /etc/cron.d/openwa && /usr/local/bin/religar-sessao.sh
+```
+
+O último mostra `religar sessão …: HTTP 2xx` (ou 409 se a sessão já estava ligada). Para levar uma cópia do backup ao
+seu computador (rodar no **seu** terminal, não no servidor):
 
 ```bash
 scp 'root@179.188.194.178:/root/backups/openwa-*.tar.gz' ~/

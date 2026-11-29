@@ -15,8 +15,8 @@ ARQUIVO="$PASTA/openwa-$(date +%F-%H%M).tar.gz"
 
 cd "$COMPOSE_DIR"
 docker compose stop
-# Religa o OpenWA mesmo se a cópia falhar.
-trap 'docker compose start >/dev/null' EXIT
+# Religa o OpenWA e a sessão do WhatsApp mesmo se a cópia falhar (o OpenWA não religa a sessão sozinho).
+trap 'docker compose start >/dev/null; /usr/local/bin/religar-sessao.sh' EXIT
 docker run --rm -v "$VOLUME":/dados:ro -v "$PASTA":/backup alpine \
   tar czf "/backup/$(basename "$ARQUIVO")" -C /dados .
 chmod 600 "$ARQUIVO"
