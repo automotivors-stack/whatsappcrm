@@ -4,6 +4,7 @@
 import { NOMES_FASES, exigeFornecedor } from "../lib/kanban.js";
 import { FORNECEDORES } from "../lib/custosParceiros.js";
 import { ErroPrecificacao, montarPrecificacao } from "../lib/precificacao.js";
+import { MENSAGEM_LIMITE, limparTexto } from "../lib/textoLivre.js";
 
 export class ErroLeads extends Error {
   /** @param {object} [dados] campos extras devolvidos junto com { error } (ex.: a interação de falha) */
@@ -17,7 +18,7 @@ export class ErroLeads extends Error {
 export const FILTRO_SEM_PARCEIRO = "sem_parceiro";
 const CAMPOS_EDITAVEIS = [
   "status_kanban", "fornecedor_operacao", "dados_precificacao", "volume_real_mes", "med_real_mes", "lucro_real_mes",
-  "status_relacionamento",
+  "status_relacionamento", "observacoes",
 ];
 
 /** Modos do bot no contato. Só o consultor troca (pela ficha); mensagem do cliente nunca troca. */
@@ -247,6 +248,10 @@ export async function atualizarLead(db, entrada) {
       }
       sets.push("lucro_real_mes = ?");
       args.push(entrada.lucro_real_mes);
+    }
+    if (tem("observacoes")) {
+      sets.push("observacoes = ?");
+      args.push(limparTexto(entrada.observacoes, MENSAGEM_LIMITE, { manterLinhas: true }) || null);
     }
     await tx.execute({ sql: `UPDATE oportunidades SET ${sets.join(", ")} WHERE id = ?`, args: [...args, id] });
     if (tem("status_relacionamento")) {

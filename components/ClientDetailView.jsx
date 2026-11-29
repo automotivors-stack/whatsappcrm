@@ -111,6 +111,7 @@ export default function ClientDetailView({ leadId, faseDesejada, onFechar, onAtu
   const [mesa, setMesa] = useState({ valorReferencia: "", itens: {} });
   const [mesaAlterada, setMesaAlterada] = useState(false);
   const [operacao, setOperacao] = useState({ volume: "", med: "", lucro: "" });
+  const [observacoes, setObservacoes] = useState("");
 
   useEffect(() => {
     let ativo = true;
@@ -121,6 +122,7 @@ export default function ClientDetailView({ leadId, faseDesejada, onFechar, onAtu
         setInteracoes(dados.interacoes);
         setMensagens(dados.mensagens);
         setMesa(campoInicialPrecificacao(dados.lead));
+        setObservacoes(dados.lead.observacoes ?? "");
         setOperacao({
           volume: paraCampo(dados.lead.volume_real_mes),
           med: paraCampo(dados.lead.med_real_mes),
@@ -293,11 +295,15 @@ export default function ClientDetailView({ leadId, faseDesejada, onFechar, onAtu
                     {lead.nome_ou_razao_social ?? "Sem nome"}
                   </h2>
                   <p className="text-sm text-slate-500">
+                    {lead.nome_contato ? `${lead.nome_contato} · ` : ""}
                     {lead.documento ?? "Documento não informado"}
                     {lead.tipo_pessoa ? ` · ${lead.tipo_pessoa}` : ""}
                   </p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <BadgeFornecedor fornecedor={lead.fornecedor_operacao} />
+                    {lead.origem_card === "manual" && (
+                      <span className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs text-slate-700">✍️ Cadastro manual</span>
+                    )}
                     <span className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-xs text-slate-700">
                       {lead.status_kanban}
                     </span>
@@ -403,7 +409,7 @@ export default function ClientDetailView({ leadId, faseDesejada, onFechar, onAtu
 
             <div className="flex flex-col gap-4 p-4 sm:p-6">
               {/* Bloco 1 */}
-              <Bloco titulo="Diagnóstico da IA">
+              <Bloco titulo={lead.origem_card === "manual" ? "Diagnóstico (cadastro manual)" : "Diagnóstico da IA"}>
                 <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
                   {DIAGNOSTICO.map(([campo, rotulo]) => (
                     <div key={campo} className="min-w-0">
@@ -430,6 +436,31 @@ export default function ClientDetailView({ leadId, faseDesejada, onFechar, onAtu
                   </dl>
                 </Bloco>
               )}
+
+              <Bloco
+                titulo="Observações"
+                acao={
+                  <button
+                    type="button"
+                    disabled={salvando || observacoes === (lead.observacoes ?? "")}
+                    onClick={() => salvar({ observacoes }, "Observações salvas.")}
+                    className="rounded-md bg-slate-900 px-3 py-1 text-sm font-medium text-white disabled:opacity-40"
+                  >
+                    Salvar
+                  </button>
+                }
+              >
+                <label htmlFor="ficha-observacoes" className="sr-only">Observações</label>
+                <textarea
+                  id="ficha-observacoes"
+                  rows={3}
+                  maxLength={2000}
+                  value={observacoes}
+                  onChange={(e) => setObservacoes(e.target.value)}
+                  placeholder="Anotações do consultor sobre este cliente"
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                />
+              </Bloco>
 
               {/* Bloco 2 */}
               <Bloco titulo="Resumo executivo da IA">

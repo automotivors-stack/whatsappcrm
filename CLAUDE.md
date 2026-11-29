@@ -65,6 +65,9 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
   recusa e vincula ao card; banner "Contas de clientes" no Kanban). Toda conta nasce `pendente`; `status_acesso` e
   `oportunidade_id` nunca vêm do navegador. O cliente vê só a fase (texto de cliente) e as mensagens entregues; nunca custo,
   spread, margem, precificação, fornecedor ou dossiê (`tests/areaCliente.test.js`). Conta de cliente nunca abre o CRM
+- `services/leadManual.js` + `POST /api/leads` + `components/NovoClienteManual.jsx`: cadastro manual de cliente que chegou por
+  fora do WhatsApp (empresa, contato, e-mail, telefone, fases 1 e 2, observações; migração 9: `nome_contato`, `observacoes`,
+  `origem_card`). Obrigatórios: empresa, contato e telefone; telefone com card ou pendência → 409 (`tests/leadManual.test.js`)
 - `services/contatosPausados.js` + `app/api/contatos-pausados` + `components/ContatosPausados.jsx`: lista no Kanban os contatos
   com a IA pausada (inclusive sem card, ex.: IA falhou no início) e o botão "Reativar IA" do consultor
 - `content/privacidade.js` + `app/(site)/privacidade`: Política de Privacidade em RASCUNHO (marcadores [preencher]/[confirmar]);
@@ -87,7 +90,9 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
 ## Regras de negócio (nunca quebrar; cada uma tem teste)
 
 1. **Aprovação humana pré-CRM:** nenhum card nasce sem SIM do consultor (WhatsApp `ADMIN_WHATSAPP_NUMBER` ou botão no
-   painel, mesma função `decidirPendencia`). Aviso que falha não perde o lead (fica no painel).
+   painel, mesma função `decidirPendencia`). Aviso que falha não perde o lead (fica no painel). Única outra porta: o
+   cadastro manual pelo próprio consultor no Kanban (`services/leadManual.js`, "+ Novo cliente"), que já é a decisão
+   humana; o contato nasce com a IA pausada.
 2. **Transbordo humano:** contato `pausado_humano` nunca recebe resposta da IA; mensagem do cliente nunca reativa o bot.
    Só o consultor troca o modo (ficha). Falha da IA pausa o contato e alerta o consultor.
 3. **Webhook:** assinatura HMAC obrigatória; descarta `fromMe`, grupos e status; deduplicação por `messageId` na mesma
