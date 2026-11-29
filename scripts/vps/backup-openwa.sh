@@ -17,8 +17,13 @@ cd "$COMPOSE_DIR"
 docker compose stop
 # Religa o OpenWA e a sessão do WhatsApp mesmo se a cópia falhar (o OpenWA não religa a sessão sozinho).
 trap 'docker compose start >/dev/null; /usr/local/bin/religar-sessao.sh' EXIT
-docker run --rm -v "$VOLUME":/dados:ro -v "$PASTA":/backup alpine \
-  tar czf "/backup/$(basename "$ARQUIVO")" -C /dados .
+# Cópia com o tar do próprio servidor, direto da pasta do volume. Fica de fora só o CACHE do navegador do WhatsApp
+# (recriado sozinho): a sessão (IndexedDB, Local Storage, cookies) continua inteira no backup.
+ORIGEM=$(docker volume inspect -f '{{.Mountpoint}}' "$VOLUME")
+tar czf "$ARQUIVO" -C "$ORIGEM" \
+  --exclude='Cache' --exclude='Code Cache' --exclude='GPUCache' --exclude='GrShaderCache' \
+  --exclude='DawnCache' --exclude='ShaderCache' --exclude='CacheStorage' --exclude='ScriptCache' .
+# Atenção: não excluir *.log: o banco da sessão (LevelDB do IndexedDB/Local Storage) grava em arquivos 000NNN.log.
 chmod 600 "$ARQUIVO"
 
 # Mantém só os $MANTER mais recentes.
