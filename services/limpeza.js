@@ -1,6 +1,7 @@
 // Limpeza automática dos dados (Política de Privacidade: guarda de 2 meses). Aprovada pelo consultor em 29/11/2026.
 // Depois de LIMPEZA_DIAS (padrão 60) sem movimento, apaga:
-//   1. cards marcados como perdidos há mais desse prazo (com a agenda, as interações e o diagnóstico aprovado);
+//   1. cards marcados como perdidos, ou na fase "Sem perfil", há mais desse prazo (com a agenda, as interações, o
+//      histórico de contatos e o diagnóstico aprovado);
 //   2. diagnósticos recusados (NÃO do consultor);
 //   3. contas da área do cliente recusadas (com sessões e logins);
 //   4. conversas de quem nunca virou card (mensagens e contato), sem pendência aberta e sem mensagem no prazo;
@@ -16,7 +17,9 @@ export function diasLimpeza(env = process.env) {
   return Number.isInteger(v) && v >= DIAS_MINIMO ? v : DIAS_PADRAO;
 }
 
-const PERDIDOS = "SELECT id FROM oportunidades WHERE perdido_em IS NOT NULL AND perdido_em < datetime('now', ?1)";
+const PERDIDOS = `SELECT id FROM oportunidades
+  WHERE (perdido_em IS NOT NULL AND perdido_em < datetime('now', ?1))
+     OR (perdido_em IS NULL AND status_kanban = 'Sem perfil' AND COALESCE(fase_alterada_em, created_at) < datetime('now', ?1))`;
 const RECUSADAS = `SELECT id FROM cliente_usuarios WHERE status_acesso = 'recusado' AND COALESCE(decidido_em, "updatedAt") < datetime('now', ?1)`;
 // Sem card, sem nenhuma pendência (as recusadas antigas já saíram no passo anterior) e sem mensagem no prazo.
 const SEM_CARD = `SELECT c.phone_number FROM contatos c
@@ -29,6 +32,7 @@ const SEM_CARD = `SELECT c.phone_number FROM contatos c
 const PASSOS = [
   ["agenda_de_perdidos", `DELETE FROM compromissos WHERE oportunidade_id IN (${PERDIDOS})`],
   ["interacoes_de_perdidos", `DELETE FROM interacoes_cliente WHERE oportunidade_id IN (${PERDIDOS})`],
+  ["historico_de_perdidos", `DELETE FROM contatos_registrados WHERE oportunidade_id IN (${PERDIDOS})`],
   ["contas_desvinculadas", `UPDATE cliente_usuarios SET oportunidade_id = NULL WHERE oportunidade_id IN (${PERDIDOS})`],
   ["diagnosticos_de_perdidos", `DELETE FROM aprovacoes_pendentes WHERE oportunidade_id IN (${PERDIDOS})`],
   ["cards_perdidos", `DELETE FROM oportunidades WHERE id IN (${PERDIDOS})`],

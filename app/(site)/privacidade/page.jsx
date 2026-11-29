@@ -1,10 +1,10 @@
-// Política de Privacidade. Enquanto for RASCUNHO (content/privacidade.js), fica atrás da senha do painel:
-// "/privacidade" NÃO está em ROTAS_PUBLICAS (proxy.js). Não lê banco nem dados do CRM.
+// Política de Privacidade (content/privacidade.js). Pública: "/privacidade" está em ROTAS_PUBLICAS (proxy.js); com
+// RASCUNHO = true o proxy volta a exigir a senha do painel. Não lê banco nem dados do CRM.
 
 import { Moldura } from "../../../components/cliente/Moldura.jsx";
 import { ATUALIZADA_EM, RASCUNHO, SECOES } from "../../../content/privacidade.js";
 
-export const metadata = { title: "Política de Privacidade · Let's Touch Base.", robots: { index: false } };
+export const metadata = { title: "Política de Privacidade · Let's Touch Base.", robots: { index: !RASCUNHO } };
 
 /** Destaca os marcadores [preencher], [confirmar] e [revisar…] para a revisão. */
 function Texto({ children }) {

@@ -74,7 +74,7 @@ function MedidorMeta({ progresso }) {
   );
 }
 
-function ResumoFases({ fases, periodo }) {
+function ResumoFases({ fases, periodo, foraDoFunil }) {
   const maior = Math.max(1, ...fases.map((f) => f.chegaram));
   return (
     <section className="rounded-lg border border-slate-200 bg-white p-4">
@@ -112,6 +112,12 @@ function ResumoFases({ fases, periodo }) {
           </tbody>
         </table>
       </div>
+      {foraDoFunil && (
+        <p className="mt-3 text-xs text-slate-600">
+          Fora do funil, no momento: <span className="font-medium text-slate-900">{foraDoFunil.pipeline_futuro}</span> em Pipeline futuro ·{" "}
+          <span className="font-medium text-slate-900">{foraDoFunil.sem_perfil}</span> sem perfil (contam no funil até a fase em que estavam).
+        </p>
+      )}
     </section>
   );
 }
@@ -367,7 +373,7 @@ export default function DashboardPage() {
             />
           </div>
 
-          <ResumoFases fases={dados.fases} periodo={dados.periodo.rotulo} />
+          <ResumoFases fases={dados.fases} periodo={dados.periodo.rotulo} foraDoFunil={dados.fora_do_funil} />
 
           <div className="grid gap-3 lg:grid-cols-2">
             <Parceiros carteira={dados.carteira} />

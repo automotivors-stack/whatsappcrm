@@ -48,7 +48,16 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
 - `app/api/webhooks/whatsapp` → `services/webhookOpenwa.js` (assinatura HMAC) → `services/processarMensagem.js`
 - `services/aiDiagnosticService.js` (IA, saída estruturada) · `services/agente.js` (ponto de entrada)
 - `services/aprovacao.js` (pendências, SIM/NÃO, `decidirPendencia`) · `app/api/aprovacoes` (fallback no painel)
-- `services/leads.js` + `app/api/leads` (Kanban, dossiê, interações) · `lib/kanban.js` (7 fases)
+- `services/leads.js` + `app/api/leads` (Kanban, dossiê, interações) · `lib/kanban.js` (9 fases: 7 do funil + "Pipeline futuro"
+  e "Sem perfil", fora do funil; o Dashboard conta esses cards até `fase_ao_sair`; "Sem perfil" sai na limpeza após 60 dias)
+- Próximo contato (29/11/2026, migração 13): `lib/proximoContato.js` (marcador verde/amarelo/vermelho/cinza com texto, ordem
+  por urgência na fase), `components/MarcadorContato.jsx`, `components/DefinirProximoContato.jsx` (janela ao arrastar).
+  Capa do card: empresa, contato, telefone, e-mail, próximo contato, transações/dia e fornecedor (`tests/proximoContato.test.js`)
+- Contatos do card: `services/contatosRegistrados.js` + `/api/leads/[id]/contatos` + `components/HistoricoContatos.jsx`
+  ("✔ Registrar contato": canal, anotação, próximo contato obrigatório; histórico interno, nunca na área do cliente).
+  `components/CedulaContatos.jsx`: quadro em forma de cédula sob o "+ Novo cliente" (hoje e atrasados).
+  `services/lembreteContatos.js` + `/api/cron/lembrete-contatos`: aviso no WhatsApp do consultor às 8h (Cron da Vercel,
+  `CRON_SECRET`, `lib/cron.js`); sem nada para o dia, não manda (`tests/contatosRegistrados.test.js`)
 - `lib/custosParceiros.js` (tabelas de custo) · `lib/precificacao.js` (spread) · `lib/proposta.js` (texto ao cliente)
 - `services/comunicacao.js` + `app/api/whatsapp/send`, `app/api/email/send` (disparos)
 - `services/dashboard.js` + `app/api/dashboard/metrics` · `app/(crm)/kanban`, `app/(crm)/dashboard`, `components/`
@@ -83,14 +92,16 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
   `RESEND_API_KEY` + `RESEND_FROM_EMAIL`; sem eles a tela oferece o WhatsApp (`tests/senha.test.js`)
 - `services/contatosPausados.js` + `app/api/contatos-pausados` + `components/ContatosPausados.jsx`: lista no Kanban os contatos
   com a IA pausada (inclusive sem card, ex.: IA falhou no início) e o botão "Reativar IA" do consultor
-- `content/privacidade.js` + `app/(site)/privacidade`: Política de Privacidade em RASCUNHO (marcadores [preencher]/[confirmar]);
-  enquanto `RASCUNHO = true` fica atrás da senha do painel (fora de `ROTAS_PUBLICAS`). Publicar só com o texto aprovado
+- `content/privacidade.js` + `app/(site)/privacidade`: Política de Privacidade **publicada** em 29/11/2026 (link no rodapé;
+  revisão de advogado pendente). Controladora: Brooklyn Software House (`content/empresa.js`: razão social, CNPJ, endereço).
+  `RASCUNHO = true` volta a fechá-la atrás da senha do painel. Mudou o que o sistema faz com dados → atualize o texto e
+  `ATUALIZADA_EM` (`tests/acessoPublico.test.js` barra marcadores [preencher]/[confirmar] na versão publicada)
 - `services/limpeza.js` + `app/api/cron/limpeza` + `vercel.json` (Cron diário, `CRON_SECRET`): limpeza de 60 dias aprovada em
   29/11/2026 (perdidos, diagnósticos e contas recusados, conversas sem card); cards ativos nunca saem; `npm run limpeza`
   simula (`tests/limpeza.test.js`). No OpenWA, `MESSAGE_RETENTION_DAYS=60` (`docs/deploy.md`, 2.1)
 - `scripts/vps/backup-openwa.sh` + `scripts/vps/religar-sessao.sh`: backup semanal da sessão do WhatsApp e religar a sessão no boot
   e depois do backup (o OpenWA não religa sozinho); instalação e restauração em `docs/deploy.md`, 2.1
-- `proxy.js` — usuário e senha (HTTP Basic) em tudo, menos a lista `ROTAS_PUBLICAS` (landing, webhook, telas do cliente e `/api/auth/`);
+- `proxy.js` — usuário e senha (HTTP Basic) em tudo, menos a lista `ROTAS_PUBLICAS` (landing, privacidade, webhook, telas do cliente, `/api/auth/` e o cron);
   `tests/acessoPublico.test.js` mapeia todas as rotas e falha se algo novo abrir sem autenticação
 - Landing pública: `app/(site)/page.jsx` + `components/landing/` (hero WebGL em `tunel.js`, GSAP/ScrollTrigger,
   modo estático para `prefers-reduced-motion` e sem JS). Não lê banco nem dados do CRM. Plano: `docs/landing.md`
@@ -127,6 +138,9 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
    `interacoes_cliente` (`sucesso`, `falha` ou `incerto`).
 
 ## Decisões já tomadas (não reabrir sem o consultor)
+
+- Próximo contato (29/11/2026): **nenhum card muda de fase sem data e horário futuros** (exceto para "Sem perfil"); o
+  cadastro manual exige a data; card do bot nasce sem data (cinza, "Definir contato"). Vermelho assim que passa do horário.
 
 - Grafia do parceiro no sistema: **Kluubpay** (não confirmada; o manual e mensagens usam "KlubbPay").
 - Pushin Pay: cartão só **Visa e Mastercard**; fixo de **R$ 0,35 por parcela** (venda em Nx = 0,35 × N); crédito D+1

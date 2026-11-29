@@ -5,7 +5,7 @@
 //  - Carteira, TPV, lucro e MED: retrato ATUAL, com o último valor lançado em cada conta
 //    (o banco guarda um valor por conta, não o histórico mês a mês).
 
-import { FASES_OPERACAO, NOMES_FASES, exigeFornecedor } from "../lib/kanban.js";
+import { FASES_OPERACAO, FASE_PIPELINE_FUTURO, FASE_SEM_PERFIL, NOMES_FUNIL, exigeFornecedor, foraDoFunil } from "../lib/kanban.js";
 import { FORNECEDORES } from "../lib/custosParceiros.js";
 import { lerPercentual, lerValorBR } from "../lib/numeros.js";
 import { ErroLeads, FILTRO_SEM_PARCEIRO } from "./leads.js";
@@ -56,11 +56,16 @@ export function recortePeriodo({ periodo = "mes", de, ate } = {}, coluna = "crea
  * Resumo por fase do funil, com conversão. Cada card conta até a fase em que está (ou em que estava ao ser
  * perdido). "Chegaram" = cards que alcançaram a fase ou passaram dela; conversão da fase = chegaram nela ÷
  * chegaram na anterior. Sem histórico de movimentação, considera que quem está numa fase passou pelas anteriores.
+ * Cards em "Pipeline futuro" ou "Sem perfil" (fora do funil) contam até a fase em que estavam ao sair (fase_ao_sair).
  */
 export function resumoFases(cards) {
-  const indice = (f) => NOMES_FASES.indexOf(f);
-  const chegaram = NOMES_FASES.map((_, i) => cards.filter((c) => indice(c.perdido ? c.fase_ao_perder : c.fase) >= i).length);
-  return NOMES_FASES.map((fase, i) => ({
+  const indice = (f) => NOMES_FUNIL.indexOf(f);
+  const faseNoFunil = (c) => {
+    if (c.perdido) return c.fase_ao_perder;
+    return foraDoFunil(c.fase) ? c.fase_ao_sair ?? NOMES_FUNIL[0] : c.fase;
+  };
+  const chegaram = NOMES_FUNIL.map((_, i) => cards.filter((c) => indice(faseNoFunil(c)) >= i).length);
+  return NOMES_FUNIL.map((fase, i) => ({
     fase,
     ativos: cards.filter((c) => !c.perdido && c.fase === fase).length,
     perdidos: cards.filter((c) => c.perdido && c.fase_ao_perder === fase).length,
@@ -91,7 +96,7 @@ export async function obterMetricas(db, { periodo = "mes", de, ate } = {}) {
 
   const [fases, parceiros, operando, perdas] = await Promise.all([
     db.execute({
-      sql: `SELECT status_kanban AS fase, perdido_em IS NOT NULL AS perdido, fase_ao_perder
+      sql: `SELECT status_kanban AS fase, perdido_em IS NOT NULL AS perdido, fase_ao_perder, fase_ao_sair
             FROM oportunidades WHERE 1 = 1${recorte.sql}`,
       args: recorte.args,
     }),
@@ -99,8 +104,8 @@ export async function obterMetricas(db, { periodo = "mes", de, ate } = {}) {
       sql: `SELECT fornecedor_operacao AS fornecedor, COUNT(*) AS clientes,
               SUM(CASE WHEN status_kanban IN (?, ?) THEN 1 ELSE 0 END) AS em_operacao,
               SUM(CASE WHEN status_kanban IN (?, ?) THEN volume_real_mes ELSE 0 END) AS volume
-            FROM oportunidades WHERE perdido_em IS NULL GROUP BY fornecedor_operacao`,
-      args: [...FASES_OPERACAO, ...FASES_OPERACAO],
+            FROM oportunidades WHERE perdido_em IS NULL AND status_kanban <> ? GROUP BY fornecedor_operacao`,
+      args: [...FASES_OPERACAO, ...FASES_OPERACAO, FASE_SEM_PERFIL],
     }),
     db.execute({
       sql: `SELECT id, nome_ou_razao_social, documento, fornecedor_operacao, status_kanban, volume_mensal,
@@ -116,11 +121,17 @@ export async function obterMetricas(db, { periodo = "mes", de, ate } = {}) {
   ]);
 
   // ---- funil e fases (cards que entraram no período) ----
-  const cards = fases.rows.map((r) => ({ fase: r.fase, perdido: Boolean(num(r.perdido)), fase_ao_perder: r.fase_ao_perder }));
+  const cards = fases.rows.map((r) => ({
+    fase: r.fase, perdido: Boolean(num(r.perdido)), fase_ao_perder: r.fase_ao_perder, fase_ao_sair: r.fase_ao_sair,
+  }));
   const resumo = resumoFases(cards);
+  const foraFunil = {
+    pipeline_futuro: cards.filter((c) => !c.perdido && c.fase === FASE_PIPELINE_FUTURO).length,
+    sem_perfil: cards.filter((c) => !c.perdido && c.fase === FASE_SEM_PERFIL).length,
+  };
   const funil = resumo.map((f) => ({ fase: f.fase, quantidade: f.ativos }));
   const totalPeriodo = cards.length;
-  const convertidos = resumo[NOMES_FASES.findIndex((f) => exigeFornecedor(f))].chegaram;
+  const convertidos = resumo[NOMES_FUNIL.findIndex((f) => exigeFornecedor(f))].chegaram;
 
   // ---- perdas (marcadas no período) ----
   const contagemMotivos = Object.fromEntries(MOTIVOS_PERDA.map((m) => [m.id, 0]));
@@ -180,6 +191,7 @@ export async function obterMetricas(db, { periodo = "mes", de, ate } = {}) {
     periodo: { id: recorte.id, rotulo: recorte.rotulo },
     funil: { fases: funil, total: totalPeriodo, convertidos, conversao: pct(convertidos, totalPeriodo) },
     fases: resumo,
+    fora_do_funil: foraFunil,
     perdas: {
       total: perdas.rows.length,
       motivos: MOTIVOS_PERDA.map((m) => ({ id: m.id, rotulo: m.rotulo, quantidade: contagemMotivos[m.id] })),

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { createClient } from "@libsql/client";
 import { migrar } from "../lib/db.js";
 import { diasLimpeza, limparDadosAntigos } from "../services/limpeza.js";
-import { autorizado } from "../app/api/cron/limpeza/route.js";
+import { autorizado } from "../lib/cron.js";
 
 let pasta, db;
 const VELHO = "datetime('now', '-70 days')";
@@ -62,7 +62,7 @@ test("simulação conta e não apaga nada", async () => {
 test("apaga perdidos antigos, recusados antigos e conversas sem card antigas; mantém o resto", async () => {
   const r = await limparDadosAntigos(db);
   assert.deepEqual(r.itens, {
-    agenda_de_perdidos: 1, interacoes_de_perdidos: 1, contas_desvinculadas: 1, diagnosticos_de_perdidos: 1, cards_perdidos: 1,
+    agenda_de_perdidos: 1, interacoes_de_perdidos: 1, historico_de_perdidos: 0, contas_desvinculadas: 1, diagnosticos_de_perdidos: 1, cards_perdidos: 1,
     diagnosticos_recusados: 1, sessoes_recusadas: 1, logins_recusados: 1, contas_recusadas: 1,
     // 02 (o card perdido saiu nesta mesma limpeza), 04 e 07 (diagnóstico recusado saiu antes)
     mensagens_sem_card: 3, contatos_sem_card: 3, eventos_webhook: 1,

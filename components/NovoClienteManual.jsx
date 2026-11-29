@@ -12,7 +12,7 @@ const VAZIO = {
   empresa: "", nome_contato: "", email: "", telefone: "",
   descricao_negocio: "", volume_mensal: "", ticket_medio: "", metodos_pagamento: [],
   tipo_pessoa: "", onde_opera_hoje: "", taxas_atuais: "", limite_por_venda: "", limite_saque_diario: "", tipo_integracao: "",
-  observacoes: "",
+  observacoes: "", proximo_contato_em: "", transacoes_dia: "",
 };
 
 const CAMPO = "mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/30";
@@ -49,7 +49,7 @@ export default function NovoClienteManual({ onCriado }) {
   };
 
   // Funções comuns (não componentes): componente definido aqui dentro remontaria a cada tecla e perderia o foco.
-  function texto({ campo, rotulo, obrigatorio, tipo = "text", dica, auto }) {
+  function texto({ campo, rotulo, obrigatorio, tipo = "text", dica, auto, ajuda }) {
     return (
       <div key={campo}>
         <label htmlFor={`${id}-${campo}`} className="text-sm font-medium text-slate-700">
@@ -60,6 +60,7 @@ export default function NovoClienteManual({ onCriado }) {
           aria-invalid={erros[campo] ? true : undefined} aria-describedby={erros[campo] ? `${id}-${campo}-erro` : undefined}
           className={CAMPO}
         />
+        {ajuda && !erros[campo] && <p className="mt-1 text-xs text-slate-500">{ajuda}</p>}
         {erros[campo] && <p id={`${id}-${campo}-erro`} className="mt-1 text-xs font-medium text-red-700">{erros[campo]}</p>}
       </div>
     );
@@ -83,6 +84,7 @@ export default function NovoClienteManual({ onCriado }) {
     if (v.empresa.trim().length < 2) faltando.empresa = "Informe a empresa.";
     if (v.nome_contato.trim().length < 2) faltando.nome_contato = "Informe o nome do contato.";
     if (v.telefone.replace(/\D/g, "").length < 10) faltando.telefone = "Telefone com DDD, ex.: (11) 99999-9999.";
+    if (!v.proximo_contato_em) faltando.proximo_contato_em = "Informe a data e o horário do próximo contato.";
     if (Object.keys(faltando).length) {
       setErros(faltando);
       document.getElementById(`${id}-${Object.keys(faltando)[0]}`)?.focus();
@@ -134,6 +136,8 @@ export default function NovoClienteManual({ onCriado }) {
                 {texto({ campo: "nome_contato", rotulo: "Nome do contato", obrigatorio: true, auto: "name" })}
                 {texto({ campo: "telefone", rotulo: "Telefone (WhatsApp)", obrigatorio: true, tipo: "tel", dica: "(11) 99999-9999", auto: "tel" })}
                 {texto({ campo: "email", rotulo: "E-mail", tipo: "email", auto: "email" })}
+                {texto({ campo: "proximo_contato_em", rotulo: "Próximo contato (data e horário)", obrigatorio: true, tipo: "datetime-local", ajuda: "Horário de Brasília. Define a cor e a posição do card no Kanban." })}
+                {texto({ campo: "transacoes_dia", rotulo: "Transações por dia", tipo: "number", dica: "Ex.: 300" })}
               </Grupo>
 
               <Grupo titulo="Fase 1 · Diagnóstico" descricao="As perguntas obrigatórias que a IA faz no WhatsApp. Preencha o que já souber.">
