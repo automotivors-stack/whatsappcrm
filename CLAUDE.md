@@ -55,7 +55,7 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
   Capa do card: empresa, contato, telefone, e-mail, próximo contato, transações/dia e fornecedor (`tests/proximoContato.test.js`)
 - Contatos do card: `services/contatosRegistrados.js` + `/api/leads/[id]/contatos` + `components/HistoricoContatos.jsx`
   ("✔ Registrar contato": canal, anotação, próximo contato obrigatório; histórico interno, nunca na área do cliente).
-  `components/CedulaContatos.jsx`: quadro em forma de cédula sob o "+ Novo cliente" (hoje e atrasados).
+  `components/CedulaContatos.jsx`: cédula sob o "+ Novo cliente" (hoje e atrasados), fechada numa linha e aberta como menu.
   `services/lembreteContatos.js` + `/api/cron/lembrete-contatos`: aviso no WhatsApp do consultor às 8h (Cron da Vercel,
   `CRON_SECRET`, `lib/cron.js`); sem nada para o dia, não manda (`tests/contatosRegistrados.test.js`)
 - Kanban (30/11/2026): títulos das fases fixos no topo ao rolar (faixa `sticky` com rolagem lateral sincronizada); busca por
