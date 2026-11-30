@@ -8,7 +8,7 @@ import { passaNaBusca } from "../../../lib/buscaCards.js";
 import { Bolinha, RotuloContato } from "../../../components/MarcadorContato.jsx";
 import DefinirProximoContato from "../../../components/DefinirProximoContato.jsx";
 import CedulaContatos from "../../../components/CedulaContatos.jsx";
-import { KLUUBPAY, PUSHIN_PAY } from "../../../lib/custosParceiros.js";
+import { KLUUBPAY, PUSHIN_PAY, WOOVI } from "../../../lib/custosParceiros.js";
 import ClientDetailView, { BadgeFornecedor } from "../../../components/ClientDetailView.jsx";
 import AprovacoesPendentes from "../../../components/AprovacoesPendentes.jsx";
 import ContasClientes from "../../../components/ContasClientes.jsx";
@@ -21,6 +21,7 @@ const FILTROS = [
   { id: "todos", rotulo: "Todos os Leads", icone: "" },
   { id: PUSHIN_PAY, rotulo: PUSHIN_PAY, icone: "🟢" },
   { id: KLUUBPAY, rotulo: KLUUBPAY, icone: "🔵" },
+  { id: WOOVI, rotulo: WOOVI, icone: "⚫" },
   { id: "sem_parceiro", rotulo: "Sem Parceiro", icone: "🟡" },
 ];
 
