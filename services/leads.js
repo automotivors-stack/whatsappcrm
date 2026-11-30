@@ -20,7 +20,7 @@ export class ErroLeads extends Error {
 export const FILTRO_SEM_PARCEIRO = "sem_parceiro";
 const CAMPOS_EDITAVEIS = [
   "status_kanban", "fornecedor_operacao", "dados_precificacao", "volume_real_mes", "med_real_mes", "lucro_real_mes",
-  "status_relacionamento", "observacoes", "link_proposta", "proximo_contato_em", "transacoes_dia",
+  "status_relacionamento", "observacoes", "link_proposta", "proximo_contato_em", "transacoes_dia", "vendas_mes", "saques_mes",
 ];
 
 /** Transações por dia: inteiro de 0 a 10 milhões; vazio apaga. */
@@ -300,6 +300,14 @@ export async function atualizarLead(db, entrada) {
     if (tem("med_real_mes")) {
       sets.push("med_real_mes = ?");
       args.push(numeroNaoNegativo(entrada.med_real_mes, "MED real do mês"));
+    }
+    // Nº de vendas e de saques do mês (lucro calculado dos clientes Woovi): inteiros, zero ou mais.
+    for (const [campo, rotulo] of [["vendas_mes", "Vendas no mês"], ["saques_mes", "Saques no mês"]]) {
+      if (!tem(campo)) continue;
+      const v = entrada[campo];
+      if (!Number.isInteger(v) || v < 0 || v > 100_000_000) throw new ErroLeads(`${rotulo} precisa ser um número inteiro, zero ou mais.`);
+      sets.push(`${campo} = ?`);
+      args.push(v);
     }
     if (tem("lucro_real_mes")) {
       // Pode ser negativo (mês com prejuízo).

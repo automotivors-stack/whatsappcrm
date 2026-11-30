@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FASES, FASES_OPERACAO, FASE_SEM_PERFIL, exigeFornecedor } from "../lib/kanban.js";
 import { estadoContato, paraCampoBrasilia } from "../lib/proximoContato.js";
 import { Bolinha, RotuloContato } from "./MarcadorContato.jsx";
-import { FORNECEDORES, KLUUBPAY, PUSHIN_PAY, VERSAO_TABELA_CUSTOS, itemDeCusto, rotuloVersaoTabela } from "../lib/custosParceiros.js";
+import { FORNECEDORES, KLUUBPAY, PUSHIN_PAY, WOOVI, VERSAO_TABELA_CUSTOS, itemDeCusto, rotuloVersaoTabela } from "../lib/custosParceiros.js";
 import { linhasDaMesa } from "../lib/precificacao.js";
 import { comSinal, dataHora, dinheiro, lerDecimal, paraCampo, percentual } from "../lib/formato.js";
 import { normalizarTelefoneBR } from "../lib/telefone.js";
@@ -15,6 +15,7 @@ import { buscarDossie, patchLead, reabrirPerdido } from "../lib/apiLeads.js";
 import { rotuloMotivo } from "../lib/motivosPerda.js";
 import MarcarPerdido from "./MarcarPerdido.jsx";
 import AgendaCard from "./AgendaCard.jsx";
+import { lucroCalculado } from "../lib/lucroOperacao.js";
 import HistoricoContatos from "./HistoricoContatos.jsx";
 import ApagarDadosCliente from "./ApagarDadosCliente.jsx";
 import EditarDadosCard from "./EditarDadosCard.jsx";
@@ -26,6 +27,7 @@ const ROTULO_INTERACAO = { whatsapp_enviado: "WhatsApp enviado", email_enviado: 
 const ESTILO_FORNECEDOR = {
   [PUSHIN_PAY]: { icone: "🟢", classe: "border-emerald-300 bg-emerald-50 text-emerald-800" },
   [KLUUBPAY]: { icone: "🔵", classe: "border-sky-300 bg-sky-50 text-sky-800" },
+  [WOOVI]: { icone: "⚫", classe: "border-slate-400 bg-slate-100 text-slate-900" },
 };
 
 export function BadgeFornecedor({ fornecedor }) {
@@ -120,7 +122,7 @@ export default function ClientDetailView({ leadId, faseDesejada, editar = false,
   const [salvando, setSalvando] = useState(false);
   const [mesa, setMesa] = useState({ valorReferencia: "", itens: {} });
   const [mesaAlterada, setMesaAlterada] = useState(false);
-  const [operacao, setOperacao] = useState({ volume: "", med: "", lucro: "" });
+  const [operacao, setOperacao] = useState({ volume: "", med: "", lucro: "", vendas: "", saques: "" });
   const [observacoes, setObservacoes] = useState("");
   const [linkProposta, setLinkProposta] = useState("");
   const [proximo, setProximo] = useState("");
@@ -144,6 +146,8 @@ export default function ClientDetailView({ leadId, faseDesejada, editar = false,
           volume: paraCampo(dados.lead.volume_real_mes),
           med: paraCampo(dados.lead.med_real_mes),
           lucro: paraCampo(dados.lead.lucro_real_mes),
+          vendas: dados.lead.vendas_mes ? String(dados.lead.vendas_mes) : "",
+          saques: dados.lead.saques_mes ? String(dados.lead.saques_mes) : "",
         });
       })
       .catch((e) => ativo && setErro(e.message));
@@ -276,12 +280,18 @@ export default function ClientDetailView({ leadId, faseDesejada, editar = false,
     const textoLucro = String(operacao.lucro ?? "").trim();
     const negativo = textoLucro.startsWith("-");
     const lucroAbs = lerDecimal(negativo ? textoLucro.slice(1) : textoLucro) ?? 0;
-    if (Number.isNaN(volume) || Number.isNaN(med) || Number.isNaN(lucroAbs)) {
-      setMensagem({ tipo: "erro", texto: "Use só números (ex.: 150000,00 no volume, 0,35 no MED e 3200,00 no lucro)." });
+    const inteiro = (t) => {
+      const s = String(t ?? "").replace(/\./g, "").trim();
+      return s === "" ? 0 : /^\d+$/.test(s) ? Number(s) : NaN;
+    };
+    const vendas = inteiro(operacao.vendas);
+    const saques = inteiro(operacao.saques);
+    if (Number.isNaN(volume) || Number.isNaN(med) || Number.isNaN(lucroAbs) || Number.isNaN(vendas) || Number.isNaN(saques)) {
+      setMensagem({ tipo: "erro", texto: "Use só números (ex.: 150000,00 no volume, 0,35 no MED, 3200,00 no lucro e 1500 em vendas e saques)." });
       return;
     }
     await salvar(
-      { volume_real_mes: volume, med_real_mes: med, lucro_real_mes: negativo ? -lucroAbs : lucroAbs },
+      { volume_real_mes: volume, med_real_mes: med, lucro_real_mes: negativo ? -lucroAbs : lucroAbs, vendas_mes: vendas, saques_mes: saques },
       "Acompanhamento operacional salvo.",
     );
   }
@@ -825,6 +835,34 @@ export default function ClientDetailView({ leadId, faseDesejada, editar = false,
                     />
                     <span className="mt-1 block text-xs text-slate-500">Valor do relatório do parceiro. Soma na meta mensal do dashboard. Prejuízo: use sinal de menos.</span>
                   </label>
+                  <label className="text-sm">
+                    <span className="mb-1 block font-medium text-slate-700">Vendas no mês (nº de transações)</span>
+                    <input
+                      type="text" inputMode="numeric" disabled={!emOperacao} value={operacao.vendas}
+                      onChange={(e) => setOperacao((o) => ({ ...o, vendas: e.target.value }))}
+                      className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 disabled:bg-slate-100"
+                    />
+                  </label>
+                  <label className="text-sm">
+                    <span className="mb-1 block font-medium text-slate-700">Saques no mês (nº de transações)</span>
+                    <input
+                      type="text" inputMode="numeric" disabled={!emOperacao} value={operacao.saques}
+                      onChange={(e) => setOperacao((o) => ({ ...o, saques: e.target.value }))}
+                      className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 disabled:bg-slate-100"
+                    />
+                  </label>
+                  {(() => {
+                    const calc = lucroCalculado(lead);
+                    if (!calc) return null;
+                    return (
+                      <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 sm:col-span-2">
+                        <strong className="text-slate-900">Lucro calculado (Woovi):</strong>{" "}
+                        {calc.lucro === null
+                          ? "defina na Precificação o valor cobrado do cliente por transação."
+                          : `${dinheiro(calc.lucro)} = (${dinheiro(calc.preco ?? 0)} − ${dinheiro(calc.custo_unitario)}) × ${calc.transacoes} transações (vendas + saques salvos).`}
+                      </p>
+                    );
+                  })()}
                 </div>
               </Bloco>
 

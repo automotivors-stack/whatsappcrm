@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { buscarMetricas } from "../../../lib/apiLeads.js";
-import { KLUUBPAY, PUSHIN_PAY } from "../../../lib/custosParceiros.js";
+import { KLUUBPAY, PUSHIN_PAY, WOOVI } from "../../../lib/custosParceiros.js";
 import ClientDetailView, { BadgeFornecedor } from "../../../components/ClientDetailView.jsx";
 import AprovacoesPendentes from "../../../components/AprovacoesPendentes.jsx";
 
@@ -21,7 +21,8 @@ const hojeISO = () => new Date().toLocaleDateString("sv-SE"); // AAAA-MM-DD no f
 const inicioMesISO = () => `${hojeISO().slice(0, 8)}01`;
 
 // Cores por entidade (validadas): sempre acompanhadas do nome escrito ao lado.
-const COR_PARCEIRO = { [PUSHIN_PAY]: "#1baf7a", [KLUUBPAY]: "#2a78d6", null: "#a3a29b" };
+const NUM_INT = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
+const COR_PARCEIRO = { [PUSHIN_PAY]: "#1baf7a", [KLUUBPAY]: "#2a78d6", [WOOVI]: "#0B1F44", null: "#a3a29b" };
 const COR_FUNIL = "#2a78d6";
 
 const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -235,7 +236,9 @@ function Auditoria({ contas, alertas, abrir }) {
                 <th className="px-2 py-2 text-right font-medium">Volume declarado</th>
                 <th className="px-2 py-2 text-right font-medium">Volume real</th>
                 <th className="px-2 py-2 text-right font-medium">MED real / teto</th>
-                <th className="px-2 py-2 text-right font-medium">Lucro no mês</th>
+                <th className="px-2 py-2 text-right font-medium">Lucro lançado</th>
+                <th className="px-2 py-2 text-right font-medium">Transações no mês</th>
+                <th className="px-2 py-2 text-right font-medium">Lucro calculado</th>
                 <th className="px-4 py-2 font-medium">Status do MED</th>
               </tr>
             </thead>
@@ -265,6 +268,28 @@ function Auditoria({ contas, alertas, abrir }) {
                     <span className="block text-xs text-slate-500">teto {c.med_teto !== null ? `${NUM.format(c.med_teto)}%` : (c.med_teto_texto ?? "não informado")}</span>
                   </td>
                   <td className="px-2 py-2 text-right tabular-nums text-slate-900">{c.lucro_real ? BRL.format(c.lucro_real) : "—"}</td>
+                  <td className="px-2 py-2 text-right tabular-nums text-slate-700">
+                    {c.lucro_calculado ? (
+                      <>
+                        {NUM_INT.format(c.lucro_calculado.transacoes)}
+                        <span className="block text-xs text-slate-500">{NUM_INT.format(c.vendas_mes)} vendas · {NUM_INT.format(c.saques_mes)} saques</span>
+                      </>
+                    ) : "—"}
+                  </td>
+                  <td className="px-2 py-2 text-right tabular-nums text-slate-900">
+                    {!c.lucro_calculado ? (
+                      <span className="text-xs text-slate-400" title="Lucro calculado só para clientes Woovi">só Woovi</span>
+                    ) : c.lucro_calculado.lucro === null ? (
+                      <span className="text-xs font-medium text-amber-800">defina o preço na precificação</span>
+                    ) : (
+                      <>
+                        <span className={c.lucro_calculado.lucro < 0 ? "text-red-700" : ""}>{BRL.format(c.lucro_calculado.lucro)}</span>
+                        <span className="block text-xs text-slate-500">
+                          ({BRL.format(c.lucro_calculado.preco ?? 0)} − {BRL.format(c.lucro_calculado.custo_unitario)}) × {NUM_INT.format(c.lucro_calculado.transacoes)}
+                        </span>
+                      </>
+                    )}
+                  </td>
                   <td className="px-4 py-2"><BadgeMed status={c.med_status} /></td>
                 </tr>
               ))}
@@ -358,6 +383,14 @@ export default function DashboardPage() {
             >
               <MedidorMeta progresso={dados.lucro.progresso} />
             </Tile>
+            <Tile
+              rotulo="Lucro calculado · clientes Woovi"
+              valor={BRL.format(dados.lucro.calculado.lucro)}
+              detalhe={dados.lucro.calculado.contas === 0
+                ? "Nenhum cliente Woovi em operação."
+                : `${NUM_INT.format(dados.lucro.calculado.transacoes)} transações · receita ${BRL.format(dados.lucro.calculado.receita)} − custo Woovi ${BRL.format(dados.lucro.calculado.custo)}${
+                  dados.lucro.calculado.contas_sem_preco ? ` · ${dados.lucro.calculado.contas_sem_preco} sem preço definido` : ""}`}
+            />
             <Tile
               rotulo="TPV mensal transacionado"
               valor={compacto(dados.operacao.tpv)}

@@ -7,6 +7,7 @@
 
 import { FASES_OPERACAO, FASE_APROVADO, FASE_PIPELINE_FUTURO, FASE_SEM_PERFIL, NOMES_FUNIL, foraDoFunil } from "../lib/kanban.js";
 import { FORNECEDORES } from "../lib/custosParceiros.js";
+import { lucroCalculado } from "../lib/lucroOperacao.js";
 import { lerPercentual, lerValorBR } from "../lib/numeros.js";
 import { ErroLeads, FILTRO_SEM_PARCEIRO } from "./leads.js";
 import { MOTIVOS_PERDA } from "./perdas.js";
@@ -109,7 +110,7 @@ export async function obterMetricas(db, { periodo = "mes", de, ate } = {}) {
     }),
     db.execute({
       sql: `SELECT id, nome_ou_razao_social, documento, fornecedor_operacao, status_kanban, volume_mensal,
-                   volume_real_mes, med_real_mes, taxa_med_operacao, lucro_real_mes
+                   volume_real_mes, med_real_mes, taxa_med_operacao, lucro_real_mes, vendas_mes, saques_mes, dados_precificacao
             FROM oportunidades WHERE status_kanban IN (?, ?) AND perdido_em IS NULL
             ORDER BY volume_real_mes DESC, id`,
       args: FASES_OPERACAO,
@@ -163,8 +164,24 @@ export async function obterMetricas(db, { periodo = "mes", de, ate } = {}) {
       med_teto: teto,
       med_status: statusMed({ volumeReal, medReal, teto }),
       lucro_real: num(r.lucro_real_mes),
+      vendas_mes: num(r.vendas_mes),
+      saques_mes: num(r.saques_mes),
+      // Só clientes Woovi: (preço por transação − R$ 0,10) × (vendas + saques). Fica ao lado do lucro lançado.
+      lucro_calculado: lucroCalculado({
+        fornecedor_operacao: r.fornecedor_operacao, vendas_mes: r.vendas_mes, saques_mes: r.saques_mes,
+        volume_real_mes: r.volume_real_mes, dados_precificacao: r.dados_precificacao,
+      }),
     };
   });
+  const woovi = contas.filter((c) => c.lucro_calculado);
+  const calculado = {
+    contas: woovi.length,
+    contas_sem_preco: woovi.filter((c) => c.lucro_calculado.lucro === null).length,
+    transacoes: woovi.reduce((s, c) => s + c.lucro_calculado.transacoes, 0),
+    receita: woovi.reduce((s, c) => s + (c.lucro_calculado.receita ?? 0), 0),
+    custo: woovi.reduce((s, c) => s + c.lucro_calculado.custo, 0),
+    lucro: woovi.reduce((s, c) => s + (c.lucro_calculado.lucro ?? 0), 0),
+  };
   const tpv = contas.reduce((s, c) => s + c.volume_real, 0);
   const volumeDeclaradoTotal = contas.reduce((s, c) => s + (c.volume_declarado ?? 0), 0);
   const lucro = contas.reduce((s, c) => s + c.lucro_real, 0);
@@ -209,6 +226,8 @@ export async function obterMetricas(db, { periodo = "mes", de, ate } = {}) {
       meta,
       progresso: lucro / meta,
       contas_com_lancamento: contas.filter((c) => c.lucro_real !== 0).length,
+      // Lucro calculado dos clientes Woovi (ao lado do lançado; não entra na meta).
+      calculado,
     },
     carteira: { total_clientes: totalClientes, parceiros: carteira },
     alertas_med: contas.filter((c) => c.med_status === "acima").map((c) => c.id),
