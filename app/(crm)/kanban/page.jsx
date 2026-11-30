@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FASES, FASE_SEM_PERFIL, exigeFornecedor, exigeProximoContato } from "../../../lib/kanban.js";
 import { compararUrgencia, estadoContato } from "../../../lib/proximoContato.js";
 import { formatarTelefone } from "../../../lib/telefone.js";
+import { passaNaBusca } from "../../../lib/buscaCards.js";
 import { Bolinha, RotuloContato } from "../../../components/MarcadorContato.jsx";
 import DefinirProximoContato from "../../../components/DefinirProximoContato.jsx";
 import CedulaContatos from "../../../components/CedulaContatos.jsx";
@@ -64,6 +65,8 @@ export default function KanbanPage() {
   const [carregando, setCarregando] = useState(true);
   const [erroCarga, setErroCarga] = useState(null);
   const [filtro, setFiltro] = useState("todos");
+  const [busca, setBusca] = useState("");
+  const cabecalhoRef = useRef(null);
   const [aberto, setAberto] = useState(null); // { id, faseDesejada? }
   const [versaoPerdidos, setVersaoPerdidos] = useState(0);
   const [aviso, setAviso] = useState(null);
@@ -110,7 +113,26 @@ export default function KanbanPage() {
     () => Object.fromEntries(FILTROS.map((f) => [f.id, leads.filter((l) => passaNoFiltro(l, f.id)).length])),
     [leads],
   );
-  const visiveis = useMemo(() => leads.filter((l) => passaNoFiltro(l, filtro)), [leads, filtro]);
+  const visiveis = useMemo(() => leads.filter((l) => passaNoFiltro(l, filtro) && passaNaBusca(l, busca)), [leads, filtro, busca]);
+  // Cards de cada fase, de cima para baixo: atrasados, sem data, hoje e agendados (o mais próximo primeiro).
+  const porFase = useMemo(
+    () => Object.fromEntries(FASES.map((f) => [f.id, visiveis.filter((l) => l.status_kanban === f.id).sort((a, b) => compararUrgencia(a, b, agora))])),
+    [visiveis, agora],
+  );
+  // Soltar um card numa coluna ou no título dela (cabeçalho fixo).
+  const alvoDeSoltar = (faseId) => ({
+    onDragOver: (e) => {
+      e.preventDefault();
+      setColunaAlvo(faseId);
+    },
+    onDragLeave: () => setColunaAlvo((c) => (c === faseId ? null : c)),
+    onDrop: (e) => {
+      e.preventDefault();
+      setColunaAlvo(null);
+      const id = Number(e.dataTransfer.getData("text/plain"));
+      if (id) mover(id, faseId);
+    },
+  });
 
   const substituir = useCallback((lead) => {
     setLeads((atuais) => atuais.map((l) => (l.id === lead.id ? lead : l)));
@@ -158,7 +180,17 @@ export default function KanbanPage() {
             {!carregando && <CedulaContatos leads={leads} agora={agora} onAbrir={(id) => setAberto({ id })} />}
           </div>
         </div>
-        <nav aria-label="Filtrar por fornecedor" className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="relative w-full sm:w-80">
+          <label htmlFor="busca-kanban" className="sr-only">Buscar card por nome, telefone ou e-mail</label>
+          <span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">🔍</span>
+          <input
+            id="busca-kanban" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} autoComplete="off"
+            placeholder="Buscar por nome, telefone ou e-mail"
+            className="w-full rounded-md border border-slate-300 bg-white py-1.5 pl-9 pr-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/30"
+          />
+        </div>
+        <nav aria-label="Filtrar por fornecedor" className="flex flex-wrap gap-2">
           {FILTROS.map((f) => {
             const ativo = filtro === f.id;
             return (
@@ -180,6 +212,13 @@ export default function KanbanPage() {
             );
           })}
         </nav>
+        {busca.trim() && (
+          <p role="status" className="text-sm text-slate-600">
+            {visiveis.length === 0 ? "Nenhum card encontrado." : `${visiveis.length} card(s) encontrado(s).`}
+            <button type="button" onClick={() => setBusca("")} className="ml-2 font-medium text-blue-700 underline">Limpar busca</button>
+          </p>
+        )}
+        </div>
       </header>
 
       <div className="mx-4 mt-3 sm:mx-6 empty:hidden">
@@ -213,67 +252,87 @@ export default function KanbanPage() {
           </button>
         </div>
       ) : (
-        <div className="quadro-rolagem flex-1 overflow-x-auto px-4 py-4 sm:px-6">
-          <div className="flex min-w-[2250px] flex-nowrap gap-3">
-            {FASES.map((fase, indice) => {
-              // De cima para baixo: atrasados, sem data, hoje e agendados (o mais próximo primeiro).
-              const cards = visiveis.filter((l) => l.status_kanban === fase.id).sort((a, b) => compararUrgencia(a, b, agora));
-              const semPerfil = fase.id === FASE_SEM_PERFIL;
-              const alvo = colunaAlvo === fase.id;
-              return (
-                <section
+        <div className="flex-1 pb-4">
+          {/* Títulos das fases: ficam presos no topo ao rolar a página e acompanham a rolagem lateral do quadro. */}
+          <div ref={cabecalhoRef} className="sticky top-0 z-20 overflow-hidden border-b border-slate-200 bg-slate-50/95 shadow-sm backdrop-blur">
+            <div className="flex min-w-[2250px] flex-nowrap gap-3 px-4 py-2 sm:px-6">
+              {FASES.map((fase, indice) => (
+                <div
                   key={fase.id}
-                  aria-label={fase.id}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setColunaAlvo(fase.id);
-                  }}
-                  onDragLeave={() => setColunaAlvo((c) => (c === fase.id ? null : c))}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setColunaAlvo(null);
-                    const id = Number(e.dataTransfer.getData("text/plain"));
-                    if (id) mover(id, fase.id);
-                  }}
-                  className={`flex w-[240px] shrink-0 flex-col rounded-lg border bg-slate-100/70 ${
-                    alvo ? "border-slate-500 bg-slate-200/70" : "border-slate-200"
+                  {...alvoDeSoltar(fase.id)}
+                  className={`w-[240px] shrink-0 rounded-lg border px-3 py-2 ${
+                    colunaAlvo === fase.id ? "border-slate-500 bg-slate-200" : "border-slate-200 bg-white"
                   }`}
                 >
-                  <div className="border-b border-slate-200 px-3 py-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <h2 className="text-sm font-semibold text-slate-800">
-                        <span className="mr-1 text-slate-400 tabular-nums">{indice + 1}.</span>
-                        {fase.id}
-                      </h2>
-                      <span className="rounded bg-white px-1.5 text-xs tabular-nums text-slate-600">{cards.length}</span>
-                    </div>
-                    <p className="mt-0.5 text-xs leading-snug text-slate-500">{fase.descricao}</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-semibold text-slate-800">
+                      <span className="mr-1 text-slate-400 tabular-nums">{indice + 1}.</span>
+                      {fase.id}
+                    </h2>
+                    <span className="rounded bg-slate-100 px-1.5 text-xs tabular-nums text-slate-600">{porFase[fase.id].length}</span>
                   </div>
-                  <ul className="flex flex-1 flex-col gap-2 p-2">
-                    {cards.map((lead) => (
-                      <li key={lead.id}>
-                        <button
-                          type="button"
-                          draggable
-                          onDragStart={(e) => {
-                            e.dataTransfer.setData("text/plain", String(lead.id));
-                            setArrastando(lead.id);
-                          }}
-                          onDragEnd={() => setArrastando(null)}
-                          onClick={() => setAberto({ id: lead.id })}
-                          className={`w-full rounded-md border border-slate-200 bg-white p-3 text-left shadow-sm transition hover:border-slate-400 focus-visible:outline-2 focus-visible:outline-slate-900 ${
-                            arrastando === lead.id ? "opacity-50" : ""
-                          }`}
-                        >
-                          <CapaCard lead={lead} agora={agora} semMarcador={semPerfil} />
-                        </button>
-                      </li>
-                    ))}
-                    {cards.length === 0 && <li className="px-1 py-3 text-center text-xs text-slate-400">Nenhum lead</li>}
-                  </ul>
-                </section>
-              );
-            })}
+                  <p className="mt-0.5 text-xs leading-snug text-slate-500">{fase.descricao}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div
+            className="quadro-rolagem overflow-x-auto px-4 pt-3 sm:px-6"
+            onScroll={(e) => {
+              if (cabecalhoRef.current) cabecalhoRef.current.scrollLeft = e.currentTarget.scrollLeft;
+            }}
+          >
+            <div className="flex min-w-[2250px] flex-nowrap gap-3 pb-2">
+              {FASES.map((fase) => {
+                const cards = porFase[fase.id];
+                const semPerfil = fase.id === FASE_SEM_PERFIL;
+                return (
+                  <section
+                    key={fase.id}
+                    aria-label={fase.id}
+                    {...alvoDeSoltar(fase.id)}
+                    className={`flex min-h-[60vh] w-[240px] shrink-0 flex-col rounded-lg border bg-slate-100/70 ${
+                      colunaAlvo === fase.id ? "border-slate-500 bg-slate-200/70" : "border-slate-200"
+                    }`}
+                  >
+                    <ul className="flex flex-1 flex-col gap-2 p-2">
+                      {cards.map((lead) => (
+                        <li key={lead.id} className="relative">
+                          <button
+                            type="button"
+                            draggable
+                            onDragStart={(e) => {
+                              e.dataTransfer.setData("text/plain", String(lead.id));
+                              setArrastando(lead.id);
+                            }}
+                            onDragEnd={() => setArrastando(null)}
+                            onClick={() => setAberto({ id: lead.id })}
+                            className={`w-full rounded-md border border-slate-200 bg-white p-3 text-left shadow-sm transition hover:border-slate-400 focus-visible:outline-2 focus-visible:outline-slate-900 ${
+                              arrastando === lead.id ? "opacity-50" : ""
+                            }`}
+                          >
+                            <CapaCard lead={lead} agora={agora} semMarcador={semPerfil} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAberto({ id: lead.id, editar: true })}
+                            aria-label={`Editar dados de ${lead.nome_ou_razao_social ?? "card"}`}
+                            title="Editar dados do card"
+                            className="absolute bottom-2 right-2 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-xs text-slate-600 hover:border-slate-400 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-slate-900"
+                          >
+                            ✏️
+                          </button>
+                        </li>
+                      ))}
+                      {cards.length === 0 && (
+                        <li className="px-1 py-3 text-center text-xs text-slate-400">{busca.trim() ? "Nenhum card nesta busca" : "Nenhum lead"}</li>
+                      )}
+                    </ul>
+                  </section>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}
@@ -300,6 +359,7 @@ export default function KanbanPage() {
           key={aberto.id}
           leadId={aberto.id}
           faseDesejada={aberto.faseDesejada}
+          editar={Boolean(aberto.editar)}
           onFechar={() => setAberto(null)}
           onAtualizado={substituir}
           onMudouPerda={() => { carregar(); setVersaoPerdidos((v) => v + 1); }}
