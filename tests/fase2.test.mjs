@@ -18,7 +18,8 @@ test("as 9 fases, na ordem: 7 do funil + Pipeline futuro e Sem perfil", () => {
     "Contato Recebido", "Interessado", "Avançado", "Conta em Análise",
     "Aprovado", "Operando", "Operando dentro das expectativas", "Pipeline futuro", "Sem perfil",
   ]);
-  assert.deepEqual(NOMES_FASES.map(exigeFornecedor), [false, false, false, false, true, true, true, false, false]);
+  // Desde 30/11/2026, "Aprovado" aceita card sem fornecedor; "Operando" em diante exige.
+  assert.deepEqual(NOMES_FASES.map(exigeFornecedor), [false, false, false, false, false, true, true, false, false]);
 });
 
 // Cada linha: [id, percentual, fixo] exatamente como no comando da Fase 2.
@@ -112,17 +113,20 @@ beforeEach(async () => {
 });
 afterEach(() => { db.close(); rmSync(pasta, { recursive: true, force: true }); });
 
-test("não avança para Aprovado (nem depois) sem fornecedor", async () => {
-  for (const fase of ["Aprovado", "Operando", "Operando dentro das expectativas"]) {
+test("Aprovado aceita card sem fornecedor; Operando em diante não (decisão de 30/11/2026)", async () => {
+  for (const fase of ["Operando", "Operando dentro das expectativas"]) {
     await assert.rejects(atualizarLead(db, { id: 1, status_kanban: fase }), (e) => e.status === 400 && /selecione o fornecedor/.test(e.message));
   }
-  const l = await atualizarLead(db, { id: 1, status_kanban: "Avançado" });
-  assert.equal(l.status_kanban, "Avançado");
+  const l = await atualizarLead(db, { id: 1, status_kanban: "Aprovado" });
+  assert.equal(l.status_kanban, "Aprovado");
+  assert.equal(l.fornecedor_operacao, null);
+  // em Aprovado dá para tirar o fornecedor
+  assert.equal((await atualizarLead(db, { id: 3, fornecedor_operacao: null })).fornecedor_operacao, null);
 });
 
-test("com fornecedor, avança para Aprovado; não dá para tirar o fornecedor depois", async () => {
-  const l = await atualizarLead(db, { id: 1, fornecedor_operacao: PUSHIN_PAY, status_kanban: "Aprovado" });
-  assert.equal(l.status_kanban, "Aprovado");
+test("com fornecedor, avança para Operando; não dá para tirar o fornecedor depois", async () => {
+  const l = await atualizarLead(db, { id: 1, fornecedor_operacao: PUSHIN_PAY, status_kanban: "Operando" });
+  assert.equal(l.status_kanban, "Operando");
   assert.equal(l.fornecedor_operacao, PUSHIN_PAY);
   await assert.rejects(atualizarLead(db, { id: 1, fornecedor_operacao: null }), /selecione o fornecedor/);
 });

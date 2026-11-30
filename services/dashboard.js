@@ -5,7 +5,7 @@
 //  - Carteira, TPV, lucro e MED: retrato ATUAL, com o último valor lançado em cada conta
 //    (o banco guarda um valor por conta, não o histórico mês a mês).
 
-import { FASES_OPERACAO, FASE_PIPELINE_FUTURO, FASE_SEM_PERFIL, NOMES_FUNIL, exigeFornecedor, foraDoFunil } from "../lib/kanban.js";
+import { FASES_OPERACAO, FASE_APROVADO, FASE_PIPELINE_FUTURO, FASE_SEM_PERFIL, NOMES_FUNIL, foraDoFunil } from "../lib/kanban.js";
 import { FORNECEDORES } from "../lib/custosParceiros.js";
 import { lerPercentual, lerValorBR } from "../lib/numeros.js";
 import { ErroLeads, FILTRO_SEM_PARCEIRO } from "./leads.js";
@@ -131,7 +131,8 @@ export async function obterMetricas(db, { periodo = "mes", de, ate } = {}) {
   };
   const funil = resumo.map((f) => ({ fase: f.fase, quantidade: f.ativos }));
   const totalPeriodo = cards.length;
-  const convertidos = resumo[NOMES_FUNIL.findIndex((f) => exigeFornecedor(f))].chegaram;
+  // Convertidos = chegaram a "Aprovado" (conta aprovada), com ou sem fornecedor definido.
+  const convertidos = resumo[NOMES_FUNIL.indexOf(FASE_APROVADO)].chegaram;
 
   // ---- perdas (marcadas no período) ----
   const contagemMotivos = Object.fromEntries(MOTIVOS_PERDA.map((m) => [m.id, 0]));

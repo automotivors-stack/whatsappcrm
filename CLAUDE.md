@@ -136,7 +136,8 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
    `messageId` na mesma transação que grava a mensagem. `message.sent` (o consultor digitando no celular do bot, decidido
    em 29/11/2026) só entra no histórico do card como `consultor`: contato com card, eco da IA/painel descartado, nunca
    aciona a IA nem muda o modo do contato (`tests/envioCelular.test.js`).
-4. **Fornecedor:** Aprovado, Operando e Operando dentro das expectativas exigem `fornecedor_operacao` (HTTP 400).
+4. **Fornecedor:** Operando e Operando dentro das expectativas exigem `fornecedor_operacao` (HTTP 400). Desde 30/11/2026
+   (decisão do consultor) "Aprovado" aceita card sem fornecedor; a conversão do Dashboard continua contando "Aprovado".
    Trocar o fornecedor descarta a precificação.
 5. **Sigilo comercial:** proposta ao cliente mostra só a taxa negociada; nunca custo base, spread ou margem. A IA nunca
    cita taxas, custos ou fornecedores.
