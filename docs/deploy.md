@@ -78,9 +78,11 @@ root e segredo do webhook ficam só no servidor e na Vercel.
 |---|---|
 | Provedor | Locaweb, VPS 2 GB / 2 vCPU / 60 GB, Ubuntu 24.04 (`vps75100`, IP `179.188.194.178`) |
 | OpenWA | `rmyndharis/OpenWA` em `/opt/openwa`, `docker compose` de produção (SQLite), versão 0.32.1 |
-| Endereço público | `https://openwa.179-188-194-178.sslip.io` (provisório até o domínio próprio) |
+| Endereço público | `https://openwa.letstouchbase.com.br` (desde 30/11/2026; o provisório `sslip.io` foi desligado) |
+| Painel do OpenWA | usuário `painel` + senha (Caddy, `basicauth`) nas telas; `/api/*` fica só com a chave, para o CRM |
+| Acesso SSH | só com chave (`/etc/ssh/sshd_config.d/00-seguranca.conf`: senha desligada, root só com chave) + fail2ban |
 | Sessão do bot | `crm-bot`, número 5511971621758, id `dda02986-3889-46e9-9033-4d40330274fa` |
-| Webhook | `https://whatsappcrm-xi-eight.vercel.app/api/webhooks/whatsapp`, eventos `message.received` e `message.sent` |
+| Webhook | `https://www.letstouchbase.com.br/api/webhooks/whatsapp`, eventos `message.received` e `message.sent` |
 | Segredo do webhook | `/root/webhook-secret.txt` no servidor; o mesmo valor em `OPENWA_WEBHOOK_SECRET` na Vercel |
 | Chave do OpenWA | `docker exec openwa-api cat /app/data/.api-key`; a mesma em `OPENWA_API_KEY` na Vercel |
 
@@ -116,6 +118,34 @@ apt install -y caddy
 ```bash
 printf 'openwa.179-188-194-178.sslip.io {\n\t@mcp path /mcp /mcp/*\n\trespond @mcp 404\n\treverse_proxy 127.0.0.1:2785\n}\n' > /etc/caddy/Caddyfile && systemctl reload caddy
 ```
+
+Endereço próprio e senha nas telas do painel (30/11/2026): registro DNS `A openwa → 179.188.194.178` no registro.br e o
+Caddyfile abaixo. O `read -s` pede a senha sem mostrar e sem gravar no histórico; o `/api/*` (usado pelo CRM, com a
+chave) fica fora da senha extra. Cópia da configuração anterior em `/etc/caddy/Caddyfile.bak`.
+
+```bash
+read -s -p "Senha do painel: " P; echo; H=$(caddy hash-password --plaintext "$P"); unset P; echo "${H:0:4}"
+```
+
+```bash
+printf 'openwa.letstouchbase.com.br {\n\t@mcp path /mcp /mcp/*\n\trespond @mcp 404\n\t@painel not path /api/*\n\tbasicauth @painel {\n\t\tpainel %s\n\t}\n\treverse_proxy 127.0.0.1:2785\n}\n' "$H" > /etc/caddy/Caddyfile && caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && systemctl reload caddy
+```
+
+#### SSH só com chave e fail2ban (30/11/2026)
+
+A senha de root tinha aparecido em prints: o servidor passou a aceitar só chave. No computador do consultor:
+`ssh-keygen -t ed25519` e `ssh-copy-id root@179.188.194.178`; testar a entrada com a chave **antes** de desligar a senha.
+No servidor (deixe uma sessão aberta até testar de outra janela):
+
+```bash
+printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin prohibit-password\n' > /etc/ssh/sshd_config.d/00-seguranca.conf && sshd -t && systemctl reload ssh
+```
+
+```bash
+apt-get install -y fail2ban && printf '[DEFAULT]\nbantime = 1h\nfindtime = 10m\nmaxretry = 5\nignoreip = 127.0.0.1/8 ::1\n\n[sshd]\nenabled = true\n' > /etc/fail2ban/jail.local && systemctl enable --now fail2ban && fail2ban-client status sshd
+```
+
+Sem a chave (computador perdido): console de emergência da Locaweb, no painel da VPS. Guarde uma cópia de `~/.ssh`.
 
 Sessão: painel do OpenWA → Sessões → `crm-bot` → ler o QR Code no WhatsApp do bot (Aparelhos conectados).
 
@@ -344,12 +374,14 @@ nunca mostram telefone completo nem conteúdo de mensagem.
 | 5. Teste de fumaça: resposta, resumo, SIM, card | ☐ |
 | 6. Aquecimento planejado, política de privacidade atualizada | ☐ |
 
-## Situação atual (29/11/2026)
+## Situação atual (30/11/2026)
 
 - Projeto na Vercel: `alexandre-theofilo/whatsappcrm` (plano Hobby), ligado ao GitHub `automotivors-stack/whatsappcrm`.
 - **Produção sai da `main`.** O branch de trabalho (`claude/lucid-ride-wde5o1`) gera só prévias; mudança vai para a
-  `main` por PR aprovado pelo consultor. Endereço de produção provisório: https://whatsappcrm-xi-eight.vercel.app
-  (domínio definitivo: `letstouchbase.com.br`, ainda não comprado).
+  `main` por PR aprovado pelo consultor. Endereço de produção: **https://www.letstouchbase.com.br** (registro.br, DNS do
+  registro.br em modo avançado: `A @ → 216.198.79.1`, `CNAME www → …vercel-dns-017.com.`, `A openwa → 179.188.194.178`;
+  sem `www` redireciona para `www`). `BETTER_AUTH_URL = https://www.letstouchbase.com.br`. O `.vercel.app` continua
+  abrindo, mas o login da área do cliente só funciona no domínio.
 - Proteção de acesso: **Standard Protection** (nome atual de "só as prévias"): o `.vercel.app` de produção abre sem
   login da Vercel, as prévias pedem login. Conferido em janela anônima.
 - Banco: Turso pela integração da Vercel (`lets-touch-base-prod`, região `iad1`; prefixo `TURSO_DATABASE`, só
@@ -357,9 +389,14 @@ nunca mostram telefone completo nem conteúdo de mensagem.
 - Variáveis em Production: `TURSO_DATABASE_URL`, `TURSO_DATABASE_TURSO_AUTH_TOKEN`, `CRM_USUARIO`, `CRM_SENHA`,
   `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `OPENWA_BASE_URL`, `OPENWA_API_KEY`, `OPENWA_SESSION_ID`,
   `OPENWA_WEBHOOK_SECRET`, `ADMIN_WHATSAPP_NUMBER` (5511932074177), `PILOTO_ATIVO=false`, `ANTHROPIC_API_KEY`.
-  Faltam: `CRON_SECRET` (limpeza, seção 3.6), `RESEND_*` (e-mail) e, opcional, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`.
+  `CRON_SECRET` (rotinas diárias, seção 3.6). `OPENWA_BASE_URL = https://openwa.letstouchbase.com.br`.
+  Faltam: `RESEND_*` (e-mail) e, opcional, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`.
 - WhatsApp: OpenWA na VPS da Locaweb (seção 2.1), sessão `crm-bot` conectada, webhook ativo.
 - 29/11/2026: `ANTHROPIC_API_KEY` trocada; segredo do webhook trocado (o antigo apareceu em prints); VPS reiniciada
   uma vez; backup semanal e religar a sessão instalados (seção 2.1).
-- Pendências: acrescentar `message.sent` ao webhook e `MESSAGE_RETENTION_DAYS=60` no OpenWA (seção 2.1);
-  `CRON_SECRET` na Vercel; refazer a jornada completa da IA até o card com outro número.
+- 29/11/2026: webhook com `message.sent`; `MESSAGE_RETENTION_DAYS=60` no OpenWA; `CRON_SECRET` na Vercel; teto de
+  US$ 20/mês no painel da Anthropic.
+- 30/11/2026: SSH só com chave + fail2ban; painel do OpenWA no domínio próprio com senha nas telas; webhook e
+  `OPENWA_BASE_URL` no domínio; `sslip.io` desligado.
+- Pendências: plano Pro da Vercel antes do uso comercial (os termos do Hobby não permitem); backups fora do servidor e
+  atualizações automáticas na VPS; Resend; refazer a jornada completa da IA até o card com outro número.
