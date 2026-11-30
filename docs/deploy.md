@@ -147,6 +147,32 @@ apt-get install -y fail2ban && printf '[DEFAULT]\nbantime = 1h\nfindtime = 10m\n
 
 Sem a chave (computador perdido): console de emergência da Locaweb, no painel da VPS. Guarde uma cópia de `~/.ssh`.
 
+#### Atualizações automáticas e cópia do backup fora do servidor (30/11/2026)
+
+Correções de segurança do Ubuntu instaladas todo dia, sem reinício automático (o WhatsApp não cai):
+
+```bash
+apt-get install -y unattended-upgrades rsync && printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' > /etc/apt/apt.conf.d/20auto-upgrades && systemctl enable --now unattended-upgrades
+```
+
+O backup semanal (`/root/backups`) é copiado para o computador do consultor (Linux) com uma chave própria que **só lê**
+essa pasta (`rrsync -ro` no `authorized_keys` do root, com `restrict`). No computador do consultor:
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/backup_openwa -N "" -C "backup-openwa"
+```
+
+```bash
+echo "command=\"/usr/bin/rrsync -ro /root/backups\",restrict $(cat ~/.ssh/backup_openwa.pub)" | ssh root@179.188.194.178 'cat >> /root/.ssh/authorized_keys'
+```
+
+```bash
+(crontab -l 2>/dev/null; echo '17 * * * * rsync -a --ignore-existing -e "ssh -i $HOME/.ssh/backup_openwa -o BatchMode=yes" root@179.188.194.178:./ $HOME/backups-openwa/ >/dev/null 2>&1; find $HOME/backups-openwa -name "openwa-*.tar.gz" -mtime +35 -delete') | crontab -
+```
+
+De hora em hora (com o computador ligado) baixa só o que é novo e guarda 5 semanas em `~/backups-openwa`. Restaurar:
+copie o `.tar.gz` de volta para o servidor (`scp`) e siga "Restaurar" acima.
+
 Sessão: painel do OpenWA → Sessões → `crm-bot` → ler o QR Code no WhatsApp do bot (Aparelhos conectados).
 
 Webhook (segredo novo; depois, copie o mesmo valor para `OPENWA_WEBHOOK_SECRET` na Vercel e faça o Redeploy):
@@ -398,5 +424,6 @@ nunca mostram telefone completo nem conteúdo de mensagem.
   US$ 20/mês no painel da Anthropic.
 - 30/11/2026: SSH só com chave + fail2ban; painel do OpenWA no domínio próprio com senha nas telas; webhook e
   `OPENWA_BASE_URL` no domínio; `sslip.io` desligado.
-- Pendências: plano Pro da Vercel antes do uso comercial (os termos do Hobby não permitem); backups fora do servidor e
-  atualizações automáticas na VPS; Resend; refazer a jornada completa da IA até o card com outro número.
+- 30/11/2026: atualizações automáticas de segurança na VPS; backup semanal copiado para o computador do consultor.
+- Pendências: plano Pro da Vercel antes do uso comercial (os termos do Hobby não permitem); Resend; backup do banco
+  Turso; refazer a jornada completa da IA até o card com outro número.
