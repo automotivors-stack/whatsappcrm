@@ -170,6 +170,18 @@ echo "command=\"/usr/bin/rrsync -ro /root/backups\",restrict $(cat ~/.ssh/backup
 (crontab -l 2>/dev/null; echo '17 * * * * rsync -a --ignore-existing -e "ssh -i $HOME/.ssh/backup_openwa -o BatchMode=yes" root@179.188.194.178:./ $HOME/backups-openwa/ >/dev/null 2>&1; find $HOME/backups-openwa -name "openwa-*.tar.gz" -mtime +35 -delete') | crontab -
 ```
 
+#### Backup diário do banco (Turso) na VPS (30/11/2026)
+
+`scripts/vps/backup-banco.py` (só biblioteca padrão do Python) baixa todas as tabelas pela API HTTP do Turso com um token
+**somente leitura** e grava `/root/backups/banco-AAAA-MM-DD-HHMM.db.gz` (SQLite compactado; guarda 14). Roda todo dia às
+04:00 UTC (`/etc/cron.d/backup-banco`); a cópia para o computador do consultor é a mesma de baixo. Configuração em
+`/root/.turso-backup.env` (chmod 600): `TURSO_URL=libsql://…` e `TURSO_TOKEN=…` (token read-only criado no painel do
+Turso). O log (`/var/log/backup-banco.log`) mostra só tabelas e contagens.
+
+Restaurar: `gunzip banco-….db.gz` dá um arquivo SQLite comum. Para conferir: `sqlite3 banco-….db "select count(*) from
+oportunidades"`. Para subir de volta ao Turso: `turso db create <novo-nome> --from-file banco-….db` e trocar as variáveis
+`TURSO_*` na Vercel.
+
 De hora em hora (com o computador ligado) baixa só o que é novo e guarda 5 semanas em `~/backups-openwa`. Restaurar:
 copie o `.tar.gz` de volta para o servidor (`scp`) e siga "Restaurar", mais abaixo nesta seção.
 
@@ -425,5 +437,6 @@ nunca mostram telefone completo nem conteúdo de mensagem.
 - 30/11/2026: SSH só com chave + fail2ban; painel do OpenWA no domínio próprio com senha nas telas; webhook e
   `OPENWA_BASE_URL` no domínio; `sslip.io` desligado.
 - 30/11/2026: atualizações automáticas de segurança na VPS; backup semanal copiado para o computador do consultor.
-- Pendências: plano Pro da Vercel antes do uso comercial (os termos do Hobby não permitem); Resend; backup do banco
-  Turso; refazer a jornada completa da IA até o card com outro número.
+- 30/11/2026: backup diário do banco Turso na VPS (token somente leitura), copiado junto para o computador do consultor.
+- Pendências: plano Pro da Vercel antes do uso comercial (os termos do Hobby não permitem); Resend; refazer a jornada
+  completa da IA até o card com outro número.

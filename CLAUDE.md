@@ -99,6 +99,8 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
 - `services/limpeza.js` + `app/api/cron/limpeza` + `vercel.json` (Cron diário, `CRON_SECRET`): limpeza de 60 dias aprovada em
   29/11/2026 (perdidos, diagnósticos e contas recusados, conversas sem card); cards ativos nunca saem; `npm run limpeza`
   simula (`tests/limpeza.test.js`). No OpenWA, `MESSAGE_RETENTION_DAYS=60` (`docs/deploy.md`, 2.1)
+- `scripts/vps/backup-banco.py`: backup diário do banco Turso na VPS (token somente leitura, SQLite compactado, 14 cópias);
+  instalação e restauração em `docs/deploy.md`, 2.1
 - `scripts/vps/backup-openwa.sh` + `scripts/vps/religar-sessao.sh`: backup semanal da sessão do WhatsApp e religar a sessão no boot
   e depois do backup (o OpenWA não religa sozinho); instalação e restauração em `docs/deploy.md`, 2.1
 - Revisão de segurança (29/11/2026): `lib/limitesIA.js` (mensagem cortada em 2.000 caracteres; 30 respostas da IA por contato
