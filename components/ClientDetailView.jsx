@@ -16,6 +16,7 @@ import { rotuloMotivo } from "../lib/motivosPerda.js";
 import MarcarPerdido from "./MarcarPerdido.jsx";
 import AgendaCard from "./AgendaCard.jsx";
 import HistoricoContatos from "./HistoricoContatos.jsx";
+import ApagarDadosCliente from "./ApagarDadosCliente.jsx";
 import { htmlParaTexto } from "../lib/proposta.js";
 import PainelComunicacaoCliente from "./PainelComunicacaoCliente.jsx";
 
@@ -871,6 +872,8 @@ export default function ClientDetailView({ leadId, faseDesejada, onFechar, onAtu
                   </ol>
                 )}
               </Bloco>
+
+              <ApagarDadosCliente lead={lead} onApagado={() => { onMudouPerda?.(); onFechar(); }} />
             </div>
           </>
         )}
