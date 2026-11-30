@@ -17,6 +17,7 @@ import MarcarPerdido from "./MarcarPerdido.jsx";
 import AgendaCard from "./AgendaCard.jsx";
 import HistoricoContatos from "./HistoricoContatos.jsx";
 import ApagarDadosCliente from "./ApagarDadosCliente.jsx";
+import EditarDadosCard from "./EditarDadosCard.jsx";
 import { htmlParaTexto } from "../lib/proposta.js";
 import PainelComunicacaoCliente from "./PainelComunicacaoCliente.jsx";
 
@@ -109,7 +110,7 @@ function TextoSpread({ spread, moeda }) {
 }
 
 /** onMudouPerda: chamado depois de marcar como perdido ou reabrir (a tela recarrega a lista). */
-export default function ClientDetailView({ leadId, faseDesejada, onFechar, onAtualizado, onMudouPerda }) {
+export default function ClientDetailView({ leadId, faseDesejada, editar = false, onFechar, onAtualizado, onMudouPerda }) {
   const [lead, setLead] = useState(null);
   const [perdendo, setPerdendo] = useState(false);
   const [interacoes, setInteracoes] = useState([]);
@@ -124,6 +125,7 @@ export default function ClientDetailView({ leadId, faseDesejada, onFechar, onAtu
   const [linkProposta, setLinkProposta] = useState("");
   const [proximo, setProximo] = useState("");
   const [transacoes, setTransacoes] = useState("");
+  const [editando, setEditando] = useState(editar);
 
   useEffect(() => {
     let ativo = true;
@@ -151,10 +153,11 @@ export default function ClientDetailView({ leadId, faseDesejada, onFechar, onAtu
   }, [leadId]);
 
   useEffect(() => {
-    const fechar = (e) => e.key === "Escape" && onFechar();
+    // Com a janela de edição aberta, o Esc fecha só ela.
+    const fechar = (e) => e.key === "Escape" && !editando && onFechar();
     window.addEventListener("keydown", fechar);
     return () => window.removeEventListener("keydown", fechar);
-  }, [onFechar]);
+  }, [onFechar, editando]);
 
   async function salvar(corpo, sucesso) {
     setSalvando(true);
@@ -361,6 +364,9 @@ export default function ClientDetailView({ leadId, faseDesejada, onFechar, onAtu
                       WhatsApp
                     </a>
                   )}
+                  <button type="button" onClick={() => setEditando(true)} className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50">
+                    ✏️ Editar dados
+                  </button>
                   {!lead.perdido_em && (
                     <button type="button" onClick={() => setPerdendo(true)} className="rounded-md border border-red-300 bg-white px-3 py-1.5 text-sm font-medium text-red-800 hover:bg-red-50">
                       Marcar como perdido
@@ -372,6 +378,18 @@ export default function ClientDetailView({ leadId, faseDesejada, onFechar, onAtu
                 </div>
               </div>
 
+              {editando && (
+                <EditarDadosCard
+                  lead={lead}
+                  onFechar={() => setEditando(false)}
+                  onSalvo={(atualizado) => {
+                    setLead(atualizado);
+                    onAtualizado(atualizado);
+                    setEditando(false);
+                    setMensagem({ tipo: "ok", texto: "Dados do card salvos." });
+                  }}
+                />
+              )}
               {perdendo && (
                 <MarcarPerdido
                   lead={lead}
