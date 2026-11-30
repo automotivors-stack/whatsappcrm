@@ -171,7 +171,7 @@ echo "command=\"/usr/bin/rrsync -ro /root/backups\",restrict $(cat ~/.ssh/backup
 ```
 
 De hora em hora (com o computador ligado) baixa só o que é novo e guarda 5 semanas em `~/backups-openwa`. Restaurar:
-copie o `.tar.gz` de volta para o servidor (`scp`) e siga "Restaurar" acima.
+copie o `.tar.gz` de volta para o servidor (`scp`) e siga "Restaurar", mais abaixo nesta seção.
 
 Sessão: painel do OpenWA → Sessões → `crm-bot` → ler o QR Code no WhatsApp do bot (Aparelhos conectados).
 
