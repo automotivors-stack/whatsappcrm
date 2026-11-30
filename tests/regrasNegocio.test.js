@@ -107,28 +107,28 @@ test("Teste 1 (deduplicação do webhook): o mesmo messageId no webhook não dup
   assert.equal(await contar("SELECT COUNT(*) n FROM aprovacoes_pendentes WHERE id = ? AND status = 'aprovado'", [seed.pendenciaId]), 1);
 });
 
-test("Teste 2 (governança de fornecedor): PATCH para 'Aprovado' sem fornecedor responde HTTP 400", async () => {
+test("Teste 2 (governança de fornecedor): PATCH para 'Operando' sem fornecedor responde HTTP 400; 'Aprovado' aceita", async () => {
   const patch = (id, corpo) => rotaLead.PATCH(
     new Request("http://x", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(corpo) }),
     { params: Promise.resolve({ id: String(id) }) },
   );
-  const r1 = await patch(seed.leads[1], { status_kanban: "Aprovado" });
+  const r1 = await patch(seed.leads[1], { status_kanban: "Operando" });
   assert.equal(r1.status, 400);
   assert.match((await r1.json()).error, /selecione o fornecedor/);
-  for (const fase of ["Operando", "Operando dentro das expectativas"]) {
-    assert.equal((await patch(seed.leads[2], { status_kanban: fase })).status, 400, fase);
-  }
-  // tirar o fornecedor de quem já está aprovado também é barrado
-  assert.equal((await patch(seed.leads[4], { fornecedor_operacao: null })).status, 400);
+  assert.equal((await patch(seed.leads[2], { status_kanban: "Operando dentro das expectativas" })).status, 400);
+  // tirar o fornecedor de quem já está operando também é barrado
+  assert.equal((await patch(seed.leads[5], { fornecedor_operacao: null })).status, 400);
   // a rota com id no corpo segue a mesma regra
   const r2 = await rotaLeads.PATCH(new Request("http://x", {
-    method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: seed.leads[1], status_kanban: "Aprovado" }),
+    method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: seed.leads[1], status_kanban: "Operando" }),
   }));
   assert.equal(r2.status, 400);
   // nada mudou no banco
   assert.equal((await leadDoSeed(1)).status_kanban, "Contato Recebido");
-  // com fornecedor, passa
-  const ok = await patch(seed.leads[1], { status_kanban: "Aprovado", fornecedor_operacao: "Pushin Pay" });
+  // desde 30/11/2026, "Aprovado" (conta aprovada) aceita card sem fornecedor
+  assert.equal((await patch(seed.leads[1], { status_kanban: "Aprovado" })).status, 200);
+  // com fornecedor, passa para Operando
+  const ok = await patch(seed.leads[1], { status_kanban: "Operando", fornecedor_operacao: "Pushin Pay" });
   assert.equal(ok.status, 200);
   await patch(seed.leads[1], { status_kanban: "Contato Recebido", fornecedor_operacao: null }); // volta ao seed
 });
