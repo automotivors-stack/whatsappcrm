@@ -17,6 +17,8 @@ import { RASCUNHO } from "./content/privacidade.js";
  *  - prefixo "/api/auth/" (GET/POST): rotas do Better Auth (cadastro, entrada, Google, sessão, saída).
  *  - "/privacidade" (GET/HEAD): Política de Privacidade, texto fixo (content/privacidade.js); enquanto RASCUNHO = true,
  *    exige a senha do painel.
+ *  - "/robots.txt" e "/sitemap.xml" (GET/HEAD): arquivos para buscadores (app/robots.js, app/sitemap.js); só listam
+ *    endereços públicos.
  *  - "/api/cron/limpeza" e "/api/cron/lembrete-contatos" (GET): rotinas diárias do Cron da Vercel, protegidas pelo
  *    CRON_SECRET (a rota confere, lib/cron.js).
  * Conta de cliente nunca abre o CRM: o restante continua exigindo a senha do consultor.
@@ -31,6 +33,8 @@ export const ROTAS_PUBLICAS = [
   { caminho: "/redefinir-senha", metodos: ["GET", "HEAD"] },
   { prefixo: "/api/auth/", metodos: ["GET", "POST"] },
   ...(RASCUNHO ? [] : [{ caminho: "/privacidade", metodos: ["GET", "HEAD"] }]),
+  { caminho: "/robots.txt", metodos: ["GET", "HEAD"] },
+  { caminho: "/sitemap.xml", metodos: ["GET", "HEAD"] },
   { caminho: "/api/cron/limpeza", metodos: ["GET"] },
   { caminho: "/api/cron/lembrete-contatos", metodos: ["GET"] },
 ];

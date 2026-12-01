@@ -4,7 +4,12 @@
 import { Moldura } from "../../../components/cliente/Moldura.jsx";
 import { ATUALIZADA_EM, RASCUNHO, SECOES } from "../../../content/privacidade.js";
 
-export const metadata = { title: "Política de Privacidade · Let's Touch Base.", robots: { index: !RASCUNHO } };
+export const metadata = {
+  title: "Política de Privacidade · Let's Touch Base.",
+  description: "Como a Let's Touch Base trata os dados de quem visita o site, conversa pelo WhatsApp ou usa a área do cliente, conforme a LGPD.",
+  alternates: { canonical: "/privacidade" },
+  robots: { index: !RASCUNHO },
+};
 
 /** Destaca os marcadores [preencher], [confirmar] e [revisar…] para a revisão. */
 function Texto({ children }) {

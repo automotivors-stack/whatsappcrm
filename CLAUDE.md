@@ -115,7 +115,11 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
   por hora, depois pausa e avisa), bloqueio de 10 senhas erradas por IP em 15 min (`proxy.js`, em memória), cabeçalhos de
   segurança (`next.config.mjs`), `services/apagarCliente.js` + `components/ApagarDadosCliente.jsx` (LGPD: apaga tudo do
   card e do telefone, confirmando o nome da empresa) e no máximo 5 avisos de conta nova por hora (`tests/revisaoSeguranca.test.js`)
-- `proxy.js` — usuário e senha (HTTP Basic) em tudo, menos a lista `ROTAS_PUBLICAS` (landing, privacidade, webhook, telas do cliente, `/api/auth/` e o cron);
+- SEO técnico (01/12/2026): `content/site.js` (`URL_SITE`, endereço oficial com www), `app/robots.js` e `app/sitemap.js`
+  (públicos no `proxy.js`), canonical e Open Graph por página (`metadataBase` em `app/layout.jsx`), JSON-LD Organization e
+  WebSite na home (só dados já visíveis no site), `X-Robots-Tag: noindex` no `*.vercel.app` (`next.config.mjs`)
+  (`tests/seo.test.js`)
+- `proxy.js` — usuário e senha (HTTP Basic) em tudo, menos a lista `ROTAS_PUBLICAS` (landing, privacidade, robots/sitemap, webhook, telas do cliente, `/api/auth/` e o cron);
   `tests/acessoPublico.test.js` mapeia todas as rotas e falha se algo novo abrir sem autenticação
 - Landing pública: `app/(site)/page.jsx` + `components/landing/` (hero WebGL em `tunel.js`, GSAP/ScrollTrigger,
   modo estático para `prefers-reduced-motion` e sem JS). Não lê banco nem dados do CRM. Plano: `docs/landing.md`
