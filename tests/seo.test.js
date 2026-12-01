@@ -39,3 +39,9 @@ test("*.vercel.app (produção e prévias) pede para não ser indexado", async (
   assert.ok(!new RegExp(`^${vercel.has[0].value}$`).test("www.letstouchbase.com.br"));
   assert.deepEqual(vercel.headers, [{ key: "X-Robots-Tag", value: "noindex" }]);
 });
+
+test("ícones e imagem de compartilhamento abrem sem senha (só o nome da marca, sem dados)", () => {
+  Object.assign(process.env, { CRM_USUARIO: "consultor", CRM_SENHA: "senha-forte" });
+  for (const c of ["/icon", "/apple-icon", "/opengraph-image", "/twitter-image"]) assert.equal(proxy(new Request(`http://x${c}`)), undefined, c);
+  assert.equal(proxy(new Request("http://x/icon", { method: "POST" }))?.status, 401);
+});

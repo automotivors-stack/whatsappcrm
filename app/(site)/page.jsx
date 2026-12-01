@@ -14,20 +14,27 @@ import WhatsAppFlutuante from "../../components/landing/WhatsAppFlutuante.jsx";
 import { EMPRESA } from "../../content/empresa.js";
 import { URL_SITE } from "../../content/site.js";
 
+// SEO (01/12/2026, aprovado pelo consultor): só termos do que a plataforma entrega hoje. Fora, de propósito: "WhatsApp
+// Business API" (a conexão é pelo WhatsApp Web, via OpenWA), "multiatendimento", "grátis" e "melhor".
+const TITULO = "CRM para WhatsApp com IA e funil de vendas | Let's Touch Base";
+const DESCRICAO =
+  "CRM integrado ao WhatsApp: a IA qualifica cada contato, você aprova e o lead entra no funil de vendas em Kanban, com propostas e operação no mesmo lugar.";
+
 export const metadata = {
-  title: "Let's Touch Base. · Intelligent Sales Workspace",
-  description:
-    "Plataforma de inteligência comercial que transforma conversas em oportunidades: IA no WhatsApp, aprovação humana, pipeline, precificação e analytics.",
+  title: TITULO,
+  description: DESCRICAO,
   alternates: { canonical: "/" },
   openGraph: {
-    title: "Let's Touch Base. · Intelligent Sales Workspace",
-    description: "Every conversation moves business forward.",
+    title: TITULO,
+    description: DESCRICAO,
     type: "website",
     locale: "pt_BR",
     url: "/",
     siteName: "Let's Touch Base.",
+    // Declarada aqui: o openGraph próprio da home substitui a imagem automática de app/opengraph-image.js.
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Let's Touch Base. · CRM para WhatsApp com IA" }],
   },
-  twitter: { card: "summary", title: "Let's Touch Base. · Intelligent Sales Workspace", description: "Every conversation moves business forward." },
+  twitter: { card: "summary_large_image", title: TITULO, description: DESCRICAO, images: ["/twitter-image"] },
 };
 
 // Dados estruturados (SEO, 01/12/2026): só o que já aparece no site (rodapé e Política de Privacidade).

@@ -47,7 +47,9 @@ export default function ProblemaNarrativa() {
         });
         pecas.forEach((peca, i) => {
           const [x, y, r] = CAOS[i % CAOS.length];
-          tl.fromTo(peca, { x: x * escala, y: y * escala, rotate: r, opacity: 0.55 }, { x: 0, y: 0, rotate: 0, opacity: 1, ease: "none", duration: 1 }, 0);
+          // Opacidade inicial 0,85 (antes 0,55): o efeito de "chegando" continua e o texto já nasce com contraste de leitura
+          // (acessibilidade, 01/12/2026, aprovado pelo consultor).
+          tl.fromTo(peca, { x: x * escala, y: y * escala, rotate: r, opacity: 0.85 }, { x: 0, y: 0, rotate: 0, opacity: 1, ease: "none", duration: 1 }, 0);
         });
         // As peças ocupam a linha do tempo inteira (0 → 1); a linha de conexão nasce no fim (0,6 → 1).
         tl.fromTo(".ltb-trilho", { scaleX: 0 }, { scaleX: 1, ease: "none", duration: 0.4 }, 0.6);

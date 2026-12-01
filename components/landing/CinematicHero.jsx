@@ -297,15 +297,18 @@ export default function CinematicHero() {
 
         {/* Assinatura e CTAs */}
         <div ref={marca} className="ltb-marca max-w-3xl">
-          <p data-entrar className="mb-5 text-xs font-semibold uppercase tracking-[0.32em] text-ltb-blue-soft">Intelligent Sales Workspace</p>
-          <h1 data-entrar className="font-ltb-titulo text-[clamp(2.75rem,8vw,6.75rem)] font-extrabold leading-[0.95] tracking-[-0.04em]">
+          {/* SEO (01/12/2026, aprovado pelo consultor): o H1 é a linha que diz o que a plataforma é; o nome da marca segue
+              grande logo abaixo, com o mesmo visual de antes. */}
+          <h1 data-entrar className="mb-5 text-xs font-semibold uppercase tracking-[0.32em] text-ltb-blue-soft">CRM para WhatsApp com IA</h1>
+          <p data-entrar className="font-ltb-titulo text-[clamp(2.75rem,8vw,6.75rem)] font-extrabold leading-[0.95] tracking-[-0.04em]">
             Let&rsquo;s Touch Base<span className="text-ltb-green">.</span>
-          </h1>
+          </p>
           <p data-entrar lang="en" className="ltb-gradiente-texto mt-4 font-ltb-titulo text-[clamp(1.25rem,3vw,2.1rem)] font-bold leading-tight">
             Every conversation moves business forward.
           </p>
           <p data-entrar className="mt-5 max-w-xl text-base leading-relaxed text-slate-200 sm:text-lg">
-            Uma plataforma inteligente para transformar conversas em oportunidades, organizar sua operação comercial e acelerar resultados.
+            O CRM integrado ao WhatsApp que transforma conversas em oportunidades: automação de vendas com IA, funil de vendas
+            organizado e sua operação comercial em um só lugar.
           </p>
           <div data-entrar className="mt-8 flex flex-wrap gap-3">
             <a href="#plataforma" className="ltb-botao-primario">Conhecer a plataforma</a>
