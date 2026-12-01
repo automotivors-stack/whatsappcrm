@@ -19,7 +19,16 @@ const nextConfig = {
   serverExternalPackages: ["@libsql/client", "libsql"],
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: CABECALHOS_SEGURANCA }];
+    return [
+      { source: "/:path*", headers: CABECALHOS_SEGURANCA },
+      // SEO (01/12/2026): o endereço oficial é o domínio próprio. O *.vercel.app (produção e prévias) mostra o mesmo
+      // conteúdo; para não virar página duplicada no Google, ele pede para não ser indexado.
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "(?<host>.*)\\.vercel\\.app" }],
+        headers: [{ key: "X-Robots-Tag", value: "noindex" }],
+      },
+    ];
   },
 };
 

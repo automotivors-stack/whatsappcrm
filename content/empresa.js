@@ -6,6 +6,9 @@ export const EMPRESA = {
   // Titular do CNPJ (informado pelo consultor em 29/11/2026). Let's Touch Base é a marca.
   razaoSocial: "Brooklyn Software House",
   endereco: "Rua Marau, 1615, Centro, Imbé/RS, CEP 95625-000",
+  // O mesmo endereço em partes (dados estruturados para o Google).
+  enderecoPartes: { rua: "Rua Marau, 1615, Centro", cidade: "Imbé", uf: "RS", cep: "95625-000" },
+  email: "contato@alexandretheofilo.com.br",
 };
 
 // Crédito de desenvolvimento (enviado pelo time em 22/11/2026).

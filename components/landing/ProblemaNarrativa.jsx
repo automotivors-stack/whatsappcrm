@@ -32,7 +32,10 @@ export default function ProblemaNarrativa() {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
     let ctx;
     let encerrado = false;
-    Promise.all([import("gsap"), import("gsap/ScrollTrigger")]).then(([{ gsap }, { ScrollTrigger }]) => {
+    // Desempenho (SEO, 01/12/2026): a animação só é montada quando o visitante chega a 1,5 tela da seção, para não
+    // disputar o carregamento com o hero. A timeline começa em "top 92%", então tudo fica pronto antes de aparecer.
+    let observador = null;
+    const montar = () => Promise.all([import("gsap"), import("gsap/ScrollTrigger")]).then(([{ gsap }, { ScrollTrigger }]) => {
       if (encerrado || !palco.current) return;
       gsap.registerPlugin(ScrollTrigger);
       ctx = gsap.context(() => {
@@ -58,8 +61,20 @@ export default function ProblemaNarrativa() {
         });
       }, secao);
     });
+    if ("IntersectionObserver" in window) {
+      observador = new IntersectionObserver(([e]) => {
+        if (!e.isIntersecting) return;
+        observador.disconnect();
+        observador = null;
+        montar();
+      }, { rootMargin: "150% 0px" });
+      observador.observe(secao.current);
+    } else {
+      montar();
+    }
     return () => {
       encerrado = true;
+      observador?.disconnect();
       ctx?.revert();
     };
   }, []);
