@@ -118,7 +118,10 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
 - SEO técnico (01/12/2026): `content/site.js` (`URL_SITE`, endereço oficial com www), `app/robots.js` e `app/sitemap.js`
   (públicos no `proxy.js`), canonical e Open Graph por página (`metadataBase` em `app/layout.jsx`), JSON-LD Organization e
   WebSite na home (só dados já visíveis no site), `X-Robots-Tag: noindex` no `*.vercel.app` (`next.config.mjs`)
-  (`tests/seo.test.js`)
+  (`tests/seo.test.js`). Home: título, descrição e H1 "CRM para WhatsApp com IA" só com termos do que a plataforma entrega
+  (fora: Business API, multiatendimento, grátis, melhor). Ícone e imagem de compartilhamento PROVISÓRIOS, só o nome em
+  texto (`lib/imagensMarca.js`, `app/icon.js`, `app/apple-icon.js`, `app/opengraph-image.js`, `app/twitter-image.js`):
+  trocar quando houver o logo oficial
 - `proxy.js` — usuário e senha (HTTP Basic) em tudo, menos a lista `ROTAS_PUBLICAS` (landing, privacidade, robots/sitemap, webhook, telas do cliente, `/api/auth/` e o cron);
   `tests/acessoPublico.test.js` mapeia todas as rotas e falha se algo novo abrir sem autenticação
 - Landing pública: `app/(site)/page.jsx` + `components/landing/` (hero WebGL em `tunel.js`, GSAP/ScrollTrigger,

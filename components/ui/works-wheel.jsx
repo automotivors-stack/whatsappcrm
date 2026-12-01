@@ -664,6 +664,9 @@ const WW_CSS = `
   appearance: none;
   transition: color .15s cubic-bezier(.4, 0, .2, 1);
 }
+/* Acréscimo nosso (acessibilidade, 01/12/2026, aprovado pelo consultor): área de toque de pelo menos 24 px de altura.
+   O espaçamento da lista cresce uns 5 px por item. */
+.ww-index button { display: inline-flex; align-items: center; justify-content: flex-end; min-height: 24px; }
 .ww-index button[aria-current] { color: var(--ww-fg); font-weight: 500; }
 .ww-index button:focus-visible { outline: 1px solid var(--ww-fg); }
 

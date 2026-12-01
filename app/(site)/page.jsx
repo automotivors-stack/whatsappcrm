@@ -31,8 +31,10 @@ export const metadata = {
     locale: "pt_BR",
     url: "/",
     siteName: "Let's Touch Base.",
+    // Declarada aqui: o openGraph próprio da home substitui a imagem automática de app/opengraph-image.js.
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Let's Touch Base. · CRM para WhatsApp com IA" }],
   },
-  twitter: { card: "summary", title: TITULO, description: DESCRICAO },
+  twitter: { card: "summary_large_image", title: TITULO, description: DESCRICAO, images: ["/twitter-image"] },
 };
 
 // Dados estruturados (SEO, 01/12/2026): só o que já aparece no site (rodapé e Política de Privacidade).
