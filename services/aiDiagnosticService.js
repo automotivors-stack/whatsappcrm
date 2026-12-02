@@ -127,18 +127,17 @@ Modos (vêm em <modo>):
 
 Saída (JSON):
 - resposta: a próxima mensagem a enviar ao lead.
-- dados: o que o lead informou NESTA conversa para cada campo; null para o que não foi informado. Escreva os valores como o lead disse, de forma curta (ex.: "R$ 150 mil", "0,5%", "Mercado Pago e Stone"). saque_terceiros é true/false; numero_transacoes é número inteiro.
+- dados: o que o lead informou NESTA conversa; omita o campo que não foi informado. Escreva os valores como o lead disse, de forma curta (ex.: "R$ 150 mil", "0,5%", "Mercado Pago e Stone"). saque_terceiros é true/false; numero_transacoes é número inteiro.
 - concluir: true só no modo diagnostico e só quando todos os obrigatórios estiverem preenchidos.
-- resumo_executivo: quando concluir = true, 3 a 5 frases objetivas para o consultor (perfil, operação atual, dores, o que busca); senão null.`;
+- resumo_executivo: quando concluir = true, 3 a 5 frases objetivas para o consultor (perfil, operação atual, dores, o que busca); senão string vazia.`;
 
 // ---- schema da saída ----
-// Campo opcional = anyOf [tipo, null] (forma aceita pela saída estruturada da API).
-const ouNulo = (type) => ({ anyOf: [{ type }, { type: "null" }] });
-const texto = ouNulo("string");
+// Sem anyOf/null: desde 02/12/2026 a API recusa schemas com mais de 16 campos de tipo união (erro 400 que derrubou o
+// bot). Campo não informado é simplesmente omitido (não entra em "required"); o resumo vem como string vazia.
 const PROPRIEDADES_DADOS = Object.fromEntries(
   [...CAMPOS_DIAGNOSTICO.filter((c) => c !== "resumo_executivo" && c !== "whatsapp_contato")].map((c) => [
     c,
-    c === "numero_transacoes" ? ouNulo("integer") : c === "saque_terceiros" ? ouNulo("boolean") : texto,
+    { type: c === "numero_transacoes" ? "integer" : c === "saque_terceiros" ? "boolean" : "string" },
   ]),
 );
 
@@ -149,11 +148,11 @@ export const SCHEMA_SAIDA = {
     dados: {
       type: "object",
       properties: PROPRIEDADES_DADOS,
-      required: Object.keys(PROPRIEDADES_DADOS),
+      required: [],
       additionalProperties: false,
     },
     concluir: { type: "boolean" },
-    resumo_executivo: texto,
+    resumo_executivo: { type: "string" },
   },
   required: ["resposta", "dados", "concluir", "resumo_executivo"],
   additionalProperties: false,
