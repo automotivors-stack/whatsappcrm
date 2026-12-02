@@ -10,6 +10,7 @@ import { finalizarDiagnostico, tratarRespostaAdmin } from "./aprovacao.js";
 import { admitidoNoPiloto, configPiloto } from "../lib/piloto.js";
 import { lerMensagemDoSite } from "../lib/origemSite.js";
 import { configLimitesIA, cortarMensagem } from "../lib/limitesIA.js";
+import { motivoFalhaIA } from "../lib/motivoFalhaIA.js";
 
 export const STATUS_PAUSADO = "pausado_humano";
 
@@ -34,8 +35,11 @@ function telefoneDoRemetente(msg) {
   return telefoneDoChatId(msg.from) ?? (digitos(msg.senderPhone) || null);
 }
 
-export function textoAlertaFalhaIA(telefone) {
-  return `⚠️ *Alerta Operacional:* A IA de triagem encontrou uma instabilidade ao atender o lead +${telefone}. O bot foi pausado para que você assuma o contato manual.`;
+export function textoAlertaFalhaIA(telefone, motivo) {
+  return [
+    `⚠️ *Alerta Operacional:* A IA de triagem encontrou uma instabilidade ao atender o lead +${telefone}. O bot foi pausado para que você assuma o contato manual.`,
+    motivo ? `Motivo provável: ${motivo}` : null,
+  ].filter(Boolean).join("\n");
 }
 
 /** Pausa o bot do contato e avisa o consultor. Falha no aviso fica no log, não derruba nada. */
@@ -46,7 +50,7 @@ async function alertarFalhaIA(ctx, telefone, erro) {
     args: [STATUS_PAUSADO, telefone],
   });
   try {
-    await ctx.enviar(chatIdDoTelefone(ctx.adminNumero), textoAlertaFalhaIA(telefone));
+    await ctx.enviar(chatIdDoTelefone(ctx.adminNumero), textoAlertaFalhaIA(telefone, motivoFalhaIA(erro).texto));
   } catch (e) {
     console.error(`[agente] alerta ao consultor não foi enviado: ${e?.message ?? e}`);
   }
