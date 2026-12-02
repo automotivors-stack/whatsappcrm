@@ -127,18 +127,16 @@ Modos (vêm em <modo>):
 
 Saída (JSON):
 - resposta: a próxima mensagem a enviar ao lead.
-- dados: o que o lead informou NESTA conversa; omita o campo que não foi informado. Escreva os valores como o lead disse, de forma curta (ex.: "R$ 150 mil", "0,5%", "Mercado Pago e Stone"). saque_terceiros é true/false; numero_transacoes é número inteiro.
+- dados: o que o lead informou NESTA conversa; string vazia "" para o que não foi informado. Escreva os valores como o lead disse, de forma curta (ex.: "R$ 150 mil", "0,5%", "Mercado Pago e Stone"). saque_terceiros é "sim" ou "não"; numero_transacoes só com algarismos (ex.: "300").
 - concluir: true só no modo diagnostico e só quando todos os obrigatórios estiverem preenchidos.
 - resumo_executivo: quando concluir = true, 3 a 5 frases objetivas para o consultor (perfil, operação atual, dores, o que busca); senão string vazia.`;
 
 // ---- schema da saída ----
-// Sem anyOf/null: desde 02/12/2026 a API recusa schemas com mais de 16 campos de tipo união (erro 400 que derrubou o
-// bot). Campo não informado é simplesmente omitido (não entra em "required"); o resumo vem como string vazia.
+// Schema o mais simples possível (02/12/2026): a API recusa mais de 16 campos de tipo união (anyOf/null, erro 400 que
+// derrubou o bot) e campos opcionais deixam a compilação do formato lenta (tempo esgotado). Por isso todos os campos são
+// obrigatórios e texto; "" = não informado. limparDiagnostico (services/aprovacao.js) converte número e sim/não.
 const PROPRIEDADES_DADOS = Object.fromEntries(
-  [...CAMPOS_DIAGNOSTICO.filter((c) => c !== "resumo_executivo" && c !== "whatsapp_contato")].map((c) => [
-    c,
-    { type: c === "numero_transacoes" ? "integer" : c === "saque_terceiros" ? "boolean" : "string" },
-  ]),
+  CAMPOS_DIAGNOSTICO.filter((c) => c !== "resumo_executivo" && c !== "whatsapp_contato").map((c) => [c, { type: "string" }]),
 );
 
 export const SCHEMA_SAIDA = {
@@ -148,7 +146,7 @@ export const SCHEMA_SAIDA = {
     dados: {
       type: "object",
       properties: PROPRIEDADES_DADOS,
-      required: [],
+      required: Object.keys(PROPRIEDADES_DADOS),
       additionalProperties: false,
     },
     concluir: { type: "boolean" },
