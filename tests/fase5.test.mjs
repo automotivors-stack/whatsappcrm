@@ -175,10 +175,12 @@ test("falha da IA (erro, cota, tempo esgotado ou recusa): pausa o bot e alerta o
   const r = await processarEventoOpenWA({ ...ctx(), agente }, msg(LEAD, "oi"));
   assert.equal(r.acao, "falha_ia");
   assert.equal((await contato()).status_relacionamento, "pausado_humano");
-  assert.deepEqual(enviados, [{ chatId: `${ADMIN}@c.us`, texto: textoAlertaFalhaIA(LEAD) }]);
+  assert.equal(enviados.length, 1);
+  assert.equal(enviados[0].chatId, `${ADMIN}@c.us`);
   assert.equal(
     enviados[0].texto,
-    "⚠️ *Alerta Operacional:* A IA de triagem encontrou uma instabilidade ao atender o lead +5521977776666. O bot foi pausado para que você assuma o contato manual.",
+    "⚠️ *Alerta Operacional:* A IA de triagem encontrou uma instabilidade ao atender o lead +5521977776666. O bot foi pausado para que você assuma o contato manual.\n"
+      + "Motivo provável: instabilidade na própria Anthropic. Costuma passar sozinha.",
   );
   // a mensagem do lead ficou salva; as próximas não chamam a IA (bot pausado), então não repete o alerta
   await processarEventoOpenWA({ ...ctx(), agente }, msg(LEAD, "alô?"));

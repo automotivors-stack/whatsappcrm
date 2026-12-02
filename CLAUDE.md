@@ -122,6 +122,9 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
   (fora: Business API, multiatendimento, grátis, melhor). Ícone e imagem de compartilhamento PROVISÓRIOS, só o nome em
   texto (`lib/imagensMarca.js`, `app/icon.js`, `app/apple-icon.js`, `app/opengraph-image.js`, `app/twitter-image.js`):
   trocar quando houver o logo oficial
+- Falha da IA (02/12/2026): `lib/motivoFalhaIA.js` traduz o erro da Anthropic num motivo em português (chave, créditos, teto,
+  modelo, instabilidade, tempo…), que vai no aviso de "instabilidade" ao consultor. `GET /api/diagnostico/ia` (atrás da senha
+  do painel) faz uma chamada pequena e real à IA e mostra ✅ ou o motivo (`tests/motivoFalhaIA.test.js`)
 - `proxy.js` — usuário e senha (HTTP Basic) em tudo, menos a lista `ROTAS_PUBLICAS` (landing, privacidade, robots/sitemap, webhook, telas do cliente, `/api/auth/` e o cron);
   `tests/acessoPublico.test.js` mapeia todas as rotas e falha se algo novo abrir sem autenticação
 - Landing pública: `app/(site)/page.jsx` + `components/landing/` (hero WebGL em `tunel.js`, GSAP/ScrollTrigger,
