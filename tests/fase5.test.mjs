@@ -263,9 +263,10 @@ test("chamarClaude: modelo, saída estruturada, cache do prompt, fallback e recu
 test("schema exige todos os campos e não aceita extras", () => {
   assert.equal(SCHEMA_SAIDA.additionalProperties, false);
   assert.equal(SCHEMA_SAIDA.properties.dados.additionalProperties, false);
-  // Campo não informado é omitido: nada obrigatório em "dados" e nenhum tipo união (a API recusa mais de 16, 02/12/2026).
-  assert.deepEqual(SCHEMA_SAIDA.properties.dados.required, []);
-  assert.deepEqual(SCHEMA_SAIDA.properties.dados.properties.saque_terceiros, { type: "boolean" });
+  // Tudo obrigatório e texto ("" = não informado): sem tipo união (a API recusa mais de 16) nem campo opcional (compilação
+  // lenta, tempo esgotado), 02/12/2026.
+  assert.deepEqual(SCHEMA_SAIDA.properties.dados.required.sort(), Object.keys(SCHEMA_SAIDA.properties.dados.properties).sort());
+  for (const p of Object.values(SCHEMA_SAIDA.properties.dados.properties)) assert.deepEqual(p, { type: "string" });
   assert.ok(!JSON.stringify(SCHEMA_SAIDA).includes("anyOf"), "sem anyOf");
   assert.ok(!JSON.stringify(SCHEMA_SAIDA).includes('"null"'), "sem null");
   assert.ok(!JSON.stringify(SCHEMA_SAIDA).includes('"type":["'), "sem type em lista");
