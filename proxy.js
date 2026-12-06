@@ -44,6 +44,20 @@ export const ROTAS_PUBLICAS = [
   { caminho: "/api/cron/lembrete-contatos", metodos: ["GET"] },
 ];
 
+/**
+ * Chave só de leitura do Jarvis (assistente pessoal do consultor no Open WebUI), 06/12/2026.
+ * Vem em "Authorization: Bearer <JARVIS_CHAVE_LEITURA>" e abre SÓ estas rotas, SÓ com GET: lista de leads,
+ * dossiê de um lead e métricas do dashboard. Nenhuma escrita (mudar fase, aprovar, disparar mensagem, apagar):
+ * com a chave certa em outra rota ou método, 403. Chave errada conta como senha errada (bloqueio por IP).
+ * Sem a variável, ou com menos de MIN_CHAVE_JARVIS caracteres, a chave não abre nada (falha fechada).
+ */
+export const ROTAS_JARVIS = [/^\/api\/leads$/, /^\/api\/leads\/\d+$/, /^\/api\/dashboard\/metrics$/];
+export const MIN_CHAVE_JARVIS = 32;
+
+export function leituraJarvis(metodo, caminho) {
+  return metodo === "GET" && ROTAS_JARVIS.some((r) => r.test(caminho));
+}
+
 export function rotaPublica(metodo, caminho) {
   return ROTAS_PUBLICAS.some(
     (r) => r.metodos.includes(metodo) && (r.prefixo ? caminho.startsWith(r.prefixo) && caminho.length > r.prefixo.length : r.caminho === caminho),
@@ -116,6 +130,16 @@ export function proxy(request) {
   }
 
   const cabecalho = request.headers.get("authorization") ?? "";
+  if (cabecalho.startsWith("Bearer ")) {
+    const chave = process.env.JARVIS_CHAVE_LEITURA ?? "";
+    const enviada = cabecalho.slice(7).trim();
+    if (chave.length >= MIN_CHAVE_JARVIS && iguais(enviada, chave)) {
+      if (leituraJarvis(request.method, new URL(request.url).pathname)) return undefined;
+      return recusar(request, 403, "A chave do Jarvis só lê leads e métricas.");
+    }
+    registrarFalha(ip, agora);
+    return recusar(request, 401, "Acesso restrito.");
+  }
   if (cabecalho.startsWith("Basic ")) {
     let decodificado = "";
     try {
