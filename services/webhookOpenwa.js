@@ -39,7 +39,9 @@ export async function receberWebhook(request, { segredo, agendar, processar }) {
     try {
       await processar(payload);
     } catch (erro) {
-      console.error(`[webhook] falha ao processar evento ${payload?.event}: ${erro?.message ?? erro}`);
+      // "fetch failed" sozinho não diz nada: acrescenta o código da causa (ECONNREFUSED, ETIMEDOUT...), sem dados do contato.
+      const causa = erro?.cause?.code ?? erro?.cause?.name;
+      console.error(`[webhook] falha ao processar evento ${payload?.event}: ${erro?.message ?? erro}${causa ? ` (${causa})` : ""}`);
     }
   });
   return Response.json({ ok: true }, { status: 200 });

@@ -125,6 +125,10 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
 - Falha da IA (02/12/2026): `lib/motivoFalhaIA.js` traduz o erro da Anthropic num motivo em português (chave, créditos, teto,
   modelo, instabilidade, tempo…), que vai no aviso de "instabilidade" ao consultor. `GET /api/diagnostico/ia` (atrás da senha
   do painel) faz uma chamada pequena e real à IA e mostra ✅ ou o motivo (`tests/motivoFalhaIA.test.js`)
+- Caminho CRM → OpenWA (07/12/2026): `GET /api/diagnostico/openwa` (atrás da senha) testa da Vercel o `OPENWA_BASE_URL`
+  (DNS e `/api/health`) e mostra o motivo exato (`lib/motivoRede.js`); o log do webhook inclui o código da causa do
+  "fetch failed" (`tests/motivoRede.test.js`). A VPS da Locaweb não alcançava a faixa nova da Vercel (216.198.79.x e
+  64.29.17.x): o OpenWA usa `extra_hosts` para 76.76.21.21 em `/opt/openwa/docker-compose.override.yml` (`docs/deploy.md`)
 - `proxy.js` — usuário e senha (HTTP Basic) em tudo, menos a lista `ROTAS_PUBLICAS` (landing, privacidade, robots/sitemap, webhook, telas do cliente, `/api/auth/` e o cron);
   `tests/acessoPublico.test.js` mapeia todas as rotas e falha se algo novo abrir sem autenticação
 - Jarvis (06/12/2026): `JARVIS_CHAVE_LEITURA` no `proxy.js` (`ROTAS_JARVIS`): chave Bearer só de leitura para o
