@@ -277,6 +277,23 @@ cd /opt/openwa && docker compose stop && docker run --rm -v openwa_openwa-data:/
 Troque `ARQUIVO` pelo nome do backup. A sessão volta conectada, sem ler o QR Code de novo (se o WhatsApp não
 tiver desconectado o aparelho nesse meio tempo).
 
+**Rota até a Vercel (06/12/2026).** A rede da Locaweb deixou de alcançar a faixa nova de IPs da Vercel (216.198.79.x e
+64.29.17.x, para onde o domínio aponta); o webhook do OpenWA estourava o tempo. Contorno: o contêiner resolve o domínio
+do CRM pelo IP antigo da Vercel, que continua atendendo o domínio, num arquivo à parte (o `docker-compose.yml` fica intacto):
+
+```yaml
+# /opt/openwa/docker-compose.override.yml
+services:
+  openwa-api:
+    extra_hosts:
+      - "www.letstouchbase.com.br:76.76.21.21"
+```
+
+Aplicar com `cd /opt/openwa && docker compose up -d` (recria o contêiner; confira a sessão no painel). Testar de dentro:
+`docker exec openwa-api node -e 'fetch("https://www.letstouchbase.com.br/api/webhooks/whatsapp",{method:"POST",body:"{}"}).then(r=>console.log(r.status))'`
+(esperado: 401). Quando a Locaweb corrigir a rota, apague o arquivo e rode `docker compose up -d` de novo.
+O caminho inverso (CRM → OpenWA) é testado em `/api/diagnostico/openwa`.
+
 ---
 
 ## 3. CRM na Vercel
