@@ -100,6 +100,10 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
   `RESEND_API_KEY` + `RESEND_FROM_EMAIL`; sem eles a tela oferece o WhatsApp (`tests/senha.test.js`)
 - `services/contatosPausados.js` + `app/api/contatos-pausados` + `components/ContatosPausados.jsx`: lista no Kanban os contatos
   com a IA pausada (inclusive sem card, ex.: IA falhou no início) e o botão "Reativar IA" do consultor
+  Desde 07/12/2026 a faixa aparece sempre e traz "Pausar ou reiniciar um número": pausar a IA de qualquer número digitado
+  (família e amigos no WhatsApp do bot; sem cadastro, grava com e sem o nono dígito, `variantesTelefone` em `lib/telefone.js`)
+  e reiniciar a conversa de número sem card (apaga histórico, triagem e diagnóstico; boas-vindas de novo). Com card ou
+  diagnóstico aguardando, reiniciar dá 409 (`tests/contatosPausados.test.js`)
 - `content/privacidade.js` + `app/(site)/privacidade`: Política de Privacidade **publicada** em 29/11/2026 (link no rodapé;
   revisão de advogado pendente). Controladora: Brooklyn Software House (`content/empresa.js`: razão social, CNPJ, endereço).
   `RASCUNHO = true` volta a fechá-la atrás da senha do painel. Mudou o que o sistema faz com dados → atualize o texto e
