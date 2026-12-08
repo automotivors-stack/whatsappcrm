@@ -20,7 +20,7 @@ import { RASCUNHO } from "./content/privacidade.js";
  *  - "/robots.txt" e "/sitemap.xml" (GET/HEAD): arquivos para buscadores (app/robots.js, app/sitemap.js); só listam
  *    endereços públicos. "/icon", "/apple-icon", "/opengraph-image" e "/twitter-image" (GET/HEAD): imagens geradas
  *    só com o nome da marca (lib/imagensMarca.js), sem dados.
- *  - "/api/cron/limpeza" e "/api/cron/lembrete-contatos" (GET): rotinas diárias do Cron da Vercel, protegidas pelo
+ *  - "/api/cron/limpeza", "/api/cron/lembrete-contatos" e "/api/cron/conversas-paradas" (GET): rotinas do Cron da Vercel, protegidas pelo
  *    CRON_SECRET (a rota confere, lib/cron.js).
  * Conta de cliente nunca abre o CRM: o restante continua exigindo a senha do consultor.
  */
@@ -42,6 +42,7 @@ export const ROTAS_PUBLICAS = [
   { caminho: "/twitter-image", metodos: ["GET", "HEAD"] },
   { caminho: "/api/cron/limpeza", metodos: ["GET"] },
   { caminho: "/api/cron/lembrete-contatos", metodos: ["GET"] },
+  { caminho: "/api/cron/conversas-paradas", metodos: ["GET"] },
 ];
 
 /**

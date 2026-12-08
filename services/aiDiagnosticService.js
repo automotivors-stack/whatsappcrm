@@ -135,7 +135,7 @@ Saída (JSON):
 // Schema o mais simples possível (02/12/2026): a API recusa mais de 16 campos de tipo união (anyOf/null, erro 400 que
 // derrubou o bot) e campos opcionais deixam a compilação do formato lenta (tempo esgotado). Por isso todos os campos são
 // obrigatórios e texto; "" = não informado. limparDiagnostico (services/aprovacao.js) converte número e sim/não.
-const PROPRIEDADES_DADOS = Object.fromEntries(
+export const PROPRIEDADES_DADOS = Object.fromEntries(
   CAMPOS_DIAGNOSTICO.filter((c) => c !== "resumo_executivo" && c !== "whatsapp_contato").map((c) => [c, { type: "string" }]),
 );
 
