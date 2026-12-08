@@ -3,7 +3,7 @@
 //   chatId, body, type, timestamp, fromMe, isGroup, kind, contact?: { name?, pushName? }, senderPhone? } }
 
 import { getDb, registrarEventoSeNovo } from "../lib/db.js";
-import { chatIdDoTelefone, digitos, mascarar, mesmoTelefone, telefoneDoChatId } from "../lib/telefone.js";
+import { chatIdDoTelefone, digitos, mascarar, mesmoTelefone, telefoneDoChatId, variantesTelefone } from "../lib/telefone.js";
 import { enviarMensagemWhatsApp } from "./whatsappService.js";
 import { responderComAgente } from "./agente.js";
 import { finalizarDiagnostico, tratarRespostaAdmin } from "./aprovacao.js";
@@ -11,6 +11,8 @@ import { admitidoNoPiloto, configPiloto } from "../lib/piloto.js";
 import { lerMensagemDoSite } from "../lib/origemSite.js";
 import { configLimitesIA, cortarMensagem } from "../lib/limitesIA.js";
 import { motivoFalhaIA } from "../lib/motivoFalhaIA.js";
+import { MENSAGEM_BOAS_VINDAS } from "./triagem.js";
+import { comandoDeConversa, tratarComandoConversa } from "./analiseConversa.js";
 
 export const STATUS_PAUSADO = "pausado_humano";
 
@@ -23,8 +25,20 @@ export function contextoPadrao() {
     agente: responderComAgente,
     piloto: configPiloto(),
     limitesIA: configLimitesIA(),
+    soAbordagem: modoSoAbordagem(),
   };
 }
+
+/**
+ * Modo "só abordagem" (pedido do consultor em 08/12/2026, enquanto o novo roteiro não fica pronto): todo contato
+ * que não está pausado recebe só a mensagem de abordagem (boas-vindas), uma vez; o bot pausa e avisa o consultor.
+ * Sem IA, sem diagnóstico. Ligado por padrão; `BOT_SO_ABORDAGEM=false` volta ao roteiro completo.
+ */
+export function modoSoAbordagem(env = process.env) {
+  return String(env.BOT_SO_ABORDAGEM ?? "").trim().toLowerCase() !== "false";
+}
+
+export const MOTIVO_ABORDAGEM = "chamou no WhatsApp e recebeu a mensagem de abordagem";
 
 export function textoLimiteIA(telefone, limite) {
   return `⚠️ *Limite da IA atingido:* o contato +${telefone} recebeu ${limite} respostas da IA na última hora. A IA foi pausada nesse contato para proteger o custo. Responda você pelo WhatsApp do bot ou reative a IA pela ficha.`;
@@ -103,8 +117,8 @@ async function ehEcoDoSistema(db, telefone, conteudo) {
 /**
  * `message.sent`: o que sai do celular do bot. O OpenWA manda esse evento também para o que a IA e o painel
  * enviaram pela API; esses já estão no histórico e são descartados (eco). O resto foi o consultor digitando no
- * celular: entra no histórico do card como "consultor". Só para contatos com card; nunca aciona a IA e nunca
- * muda o modo do contato (regra 2: só o consultor troca, pela ficha).
+ * celular: entra no histórico como "consultor" (com ou sem card, menos números IGNORADOS sem card); nunca aciona a IA e
+ * nunca muda o modo de um contato existente (regra 2: só o consultor troca, pela ficha).
  */
 async function registrarEnvioDoCelular(ctx, msg) {
   const { db } = ctx;
@@ -118,12 +132,19 @@ async function registrarEnvioDoCelular(ctx, msg) {
   // Avisos ao consultor (aprovação, alertas) não são conversa com cliente.
   if (ctx.adminNumero && mesmoTelefone(telefone, ctx.adminNumero)) return { acao: "ignorado_admin" };
 
-  const card = await db.execute({
-    sql: "SELECT 1 FROM contatos c WHERE c.phone_number = ? AND EXISTS (SELECT 1 FROM oportunidades o WHERE o.phone_number = c.phone_number)",
-    args: [telefone],
+  // Desde 08/12/2026 (análise da conversa do consultor) o que o consultor digita é guardado para todo contato, com ou sem
+  // card; só fica de fora o número que ele mandou IGNORAR (família, amigos) e que não tem card.
+  const variantes = variantesTelefone(telefone);
+  const existentes = await db.execute({
+    sql: `SELECT c.phone_number, COALESCE(c.analise_ignorar, 0) AS ignorar,
+                 EXISTS (SELECT 1 FROM oportunidades o WHERE o.phone_number = c.phone_number) AS tem_card
+          FROM contatos c WHERE c.phone_number IN (${variantes.map(() => "?").join(", ")})
+          ORDER BY tem_card DESC`,
+    args: variantes,
   });
-  // Sem card: conversa pessoal ou de quem não virou cliente. Nada é gravado.
-  if (!card.rows.length) return { acao: "ignorado_sem_card" };
+  const existente = existentes.rows[0];
+  if (existente && Number(existente.ignorar) === 1 && Number(existente.tem_card) !== 1) return { acao: "ignorado_numero_ignorado" };
+  const alvo = existente?.phone_number ?? telefone;
 
   // Reentrega do mesmo evento pelo OpenWA: já tratado.
   const visto = await db.execute({ sql: "SELECT 1 FROM eventos_processados WHERE message_id = ?", args: [msg.id] });
@@ -131,10 +152,10 @@ async function registrarEnvioDoCelular(ctx, msg) {
 
   const conteudo = msg.body ? String(msg.body) : `[${msg.type ?? "mensagem"}]`;
   // O eco pode chegar antes de a IA ou o painel gravarem o envio: confere de novo depois de uma espera curta.
-  let eco = await ehEcoDoSistema(db, telefone, conteudo);
+  let eco = await ehEcoDoSistema(db, alvo, conteudo);
   if (!eco) {
     await (ctx.esperar ?? esperarPadrao)(ctx.esperaEcoMs ?? 4000);
-    eco = await ehEcoDoSistema(db, telefone, conteudo);
+    eco = await ehEcoDoSistema(db, alvo, conteudo);
   }
   if (eco) {
     await registrarEventoSeNovo(msg.id, "openwa", db);
@@ -151,11 +172,19 @@ async function registrarEnvioDoCelular(ctx, msg) {
       await tx.rollback();
       return { acao: "duplicado" };
     }
+    if (!existente) {
+      // Conversa que o consultor começou: o contato nasce com o bot pausado (sem abordagem quando a pessoa responder).
+      await tx.execute({
+        sql: `INSERT INTO contatos (phone_number, status_relacionamento, triagem) VALUES (?, ?, 'encaminhado')
+              ON CONFLICT (phone_number) DO NOTHING`,
+        args: [alvo, STATUS_PAUSADO],
+      });
+    }
     await tx.execute({
       sql: "INSERT INTO mensagens_historico (phone_number, role, content) VALUES (?, 'consultor', ?)",
-      args: [telefone, conteudo],
+      args: [alvo, conteudo],
     });
-    await tx.execute({ sql: "UPDATE contatos SET updated_at = CURRENT_TIMESTAMP WHERE phone_number = ?", args: [telefone] });
+    await tx.execute({ sql: "UPDATE contatos SET updated_at = CURRENT_TIMESTAMP WHERE phone_number = ?", args: [alvo] });
     await tx.commit();
   } catch (erro) {
     if (!tx.closed) await tx.rollback();
@@ -165,6 +194,26 @@ async function registrarEnvioDoCelular(ctx, msg) {
   }
   console.info(`[webhook] mensagem do consultor pelo celular para ${mascarar(telefone)} registrada`);
   return { acao: "salvo_consultor" };
+}
+
+/** Modo só abordagem: manda a abordagem (se o contato ainda não recebeu), pausa o bot e avisa o consultor. */
+async function abordarEPassar(ctx, telefone, msg, conteudo) {
+  const { db } = ctx;
+  const { rows } = await db.execute({ sql: "SELECT triagem FROM contatos WHERE phone_number = ?", args: [telefone] });
+  const jaAbordado = rows[0]?.triagem != null;
+  if (!jaAbordado) {
+    await ctx.enviar(msg.from, MENSAGEM_BOAS_VINDAS, { idempotencyKey: `abordagem-${msg.id}`.slice(0, 255) });
+    await db.execute({
+      sql: "INSERT INTO mensagens_historico (phone_number, role, content) VALUES (?, 'assistant', ?)",
+      args: [telefone, MENSAGEM_BOAS_VINDAS],
+    });
+    await db.execute({
+      sql: "UPDATE contatos SET triagem = 'encaminhado', updated_at = CURRENT_TIMESTAMP WHERE phone_number = ?",
+      args: [telefone],
+    });
+  }
+  await encaminharAoConsultor(ctx, telefone, jaAbordado ? "mandou mensagem (bot só na abordagem)" : MOTIVO_ABORDAGEM, conteudo);
+  return { acao: jaAbordado ? "encaminhado" : "abordado" };
 }
 
 export async function processarEventoOpenWA(ctx, payload) {
@@ -192,6 +241,9 @@ export async function processarEventoOpenWA(ctx, payload) {
   if (mesmoTelefone(telefone, ctx.adminNumero)) {
     // Deduplicação idempotente: o mesmo messageId só é processado uma vez.
     if (!(await registrarEventoSeNovo(msg.id, "openwa", db))) return { acao: "duplicado" };
+    // RESUMO / CARD / NÃO / IGNORAR sobre uma conversa (services/analiseConversa.js); o resto é o SIM/NÃO das aprovações.
+    const cmd = await comandoDeConversa(db, msg.body);
+    if (cmd) return tratarComandoConversa(ctx, cmd);
     return tratarRespostaAdmin(ctx, msg.body);
   }
 
@@ -254,6 +306,8 @@ export async function processarEventoOpenWA(ctx, payload) {
     // Transbordo humano: a IA não responde; a mensagem fica só no histórico.
     return { acao: "salvo_pausado" };
   }
+
+  if (ctx.soAbordagem) return abordarEPassar(ctx, telefone, msg, conteudo);
 
   // Teto de respostas da IA por contato: passou, pausa e avisa o consultor (a mensagem já ficou no histórico).
   const respondidas = await db.execute({

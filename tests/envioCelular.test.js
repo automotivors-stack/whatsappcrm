@@ -1,5 +1,5 @@
-// O que o consultor digita no celular do bot (evento message.sent) entra no histórico do card;
-// o eco das mensagens da IA e do painel não duplica; sem card, nada é gravado; a IA nunca é acionada.
+// O que o consultor digita no celular do bot (evento message.sent) entra no histórico (desde 08/12/2026 também sem card,
+// para a análise da conversa; número IGNORADO sem card fica de fora); o eco da IA e do painel não duplica; a IA nunca é acionada.
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -47,7 +47,7 @@ test("eco da resposta da IA e do disparo pelo painel não duplica", async () => 
   assert.equal((await processarEventoOpenWA(ctx, enviado(CLIENTE, "Qual o volume mensal?"))).acao, "ignorado_eco");
   // Disparo pelo painel para outro número do card: fica só em interacoes_cliente.
   await db.execute({ sql: "INSERT INTO interacoes_cliente (oportunidade_id, tipo, destinatario, mensagem) VALUES (1, 'whatsapp_enviado', '5500900000009', 'Segue o link')" });
-  assert.equal((await processarEventoOpenWA(ctx, enviado("5500900000009", "Segue o link"))).acao, "ignorado_sem_card");
+  assert.equal((await processarEventoOpenWA(ctx, enviado("5500900000009", "Segue o link"))).acao, "ignorado_eco");
   await db.execute({ sql: "INSERT INTO interacoes_cliente (oportunidade_id, tipo, destinatario, mensagem) VALUES (1, 'whatsapp_enviado', ?, 'Proposta enviada')", args: [CLIENTE] });
   assert.equal((await processarEventoOpenWA(ctx, enviado(CLIENTE, "Proposta enviada"))).acao, "ignorado_eco");
   assert.deepEqual(await historico(CLIENTE), [["assistant", "Qual o volume mensal?"]]);
@@ -61,13 +61,31 @@ test("eco que chega antes de a IA gravar: a segunda conferência, depois da espe
   assert.deepEqual(await historico(CLIENTE), [["assistant", "Resposta da IA"]]);
 });
 
-test("sem card, para o consultor, em grupo ou sem fromMe: nada é gravado", async () => {
-  assert.equal((await processarEventoOpenWA(ctx, enviado(SEM_CARD, "conversa pessoal"))).acao, "ignorado_sem_card");
+test("sem card: grava (análise da conversa); IGNORADO sem card não grava", async () => {
+  assert.equal((await processarEventoOpenWA(ctx, enviado(SEM_CARD, "Oi, tudo bem?"))).acao, "salvo_consultor");
+  assert.deepEqual(await historico(SEM_CARD), [["consultor", "Oi, tudo bem?"]]);
+  await db.execute({ sql: "UPDATE contatos SET analise_ignorar = 1 WHERE phone_number = ?", args: [SEM_CARD] });
+  assert.equal((await processarEventoOpenWA(ctx, enviado(SEM_CARD, "conversa pessoal"))).acao, "ignorado_numero_ignorado");
+  assert.deepEqual(await historico(SEM_CARD), [["consultor", "Oi, tudo bem?"]]);
+  // Com card, IGNORAR não vale: o histórico do card continua.
+  await db.execute({ sql: "UPDATE contatos SET analise_ignorar = 1 WHERE phone_number = ?", args: [CLIENTE] });
+  assert.equal((await processarEventoOpenWA(ctx, enviado(CLIENTE, "Proposta segue"))).acao, "salvo_consultor");
+});
+
+test("conversa que o consultor começa com número novo: contato nasce pausado (sem abordagem) e a mensagem fica", async () => {
+  const NOVO = "5500900000077";
+  assert.equal((await processarEventoOpenWA(ctx, enviado(NOVO, "Olá, aqui é o Alexandre"))).acao, "salvo_consultor");
+  const { rows } = await db.execute({ sql: "SELECT status_relacionamento, triagem FROM contatos WHERE phone_number = ?", args: [NOVO] });
+  assert.equal(rows[0].status_relacionamento, "pausado_humano");
+  assert.equal(rows[0].triagem, "encaminhado");
+  assert.deepEqual(await historico(NOVO), [["consultor", "Olá, aqui é o Alexandre"]]);
+});
+
+test("para o consultor, em grupo ou sem fromMe: nada é gravado", async () => {
   assert.equal((await processarEventoOpenWA(ctx, enviado(ADMIN, "nota"))).acao, "ignorado_admin");
   assert.equal((await processarEventoOpenWA(ctx, enviado(CLIENTE, "x", { isGroup: true, kind: "group" }))).acao, "ignorado_nao_individual");
   assert.equal((await processarEventoOpenWA(ctx, enviado(CLIENTE, "x", { fromMe: false }))).acao, "ignorado_evento");
   assert.equal((await processarEventoOpenWA(ctx, enviado(CLIENTE, "x", { chatId: "123@lid", to: "123@lid" }))).acao, "ignorado_sem_telefone");
-  assert.deepEqual(await historico(SEM_CARD), []);
   assert.deepEqual(await historico(CLIENTE), []);
   assert.equal(Number((await db.execute("SELECT COUNT(*) AS n FROM eventos_processados")).rows[0].n), 0);
 });

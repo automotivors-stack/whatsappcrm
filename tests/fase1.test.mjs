@@ -189,7 +189,8 @@ test("várias pendências: SIM sem código pede o código; SIM <código> aprova 
 });
 
 test("SIM sem pendência não cria nada", async () => {
-  assert.equal((await processarEventoOpenWA(ctx, evento(ADMIN, "SIM"))).acao, "admin_sem_pendencia");
+  // Desde 08/12/2026, sem diagnóstico aguardando, o SIM vale para a análise de conversa (services/analiseConversa.js).
+  assert.equal((await processarEventoOpenWA(ctx, evento(ADMIN, "SIM"))).acao, "conversa_sem_pergunta");
   assert.equal(await contar("oportunidades"), 0);
 });
 

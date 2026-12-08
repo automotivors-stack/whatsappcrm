@@ -6,7 +6,7 @@
 import { EMPRESA } from "./empresa.js";
 
 export const RASCUNHO = false;
-export const ATUALIZADA_EM = "29/11/2026";
+export const ATUALIZADA_EM = "08/12/2026";
 
 /** Cada seção: { titulo, paragrafos?: string[], itens?: string[] } */
 export const SECOES = [
@@ -39,8 +39,8 @@ export const SECOES = [
   {
     titulo: "4. Uso de inteligência artificial",
     paragrafos: [
-      "A primeira conversa no WhatsApp é conduzida por um assistente de inteligência artificial, que faz as perguntas do diagnóstico e organiza as respostas num resumo. Para isso, o conteúdo da conversa é processado pela Anthropic (fornecedora do modelo de IA Claude).",
-      "Nenhuma decisão é tomada só pela IA: um consultor humano lê o resumo e decide se segue com o atendimento. A IA não informa taxas, preços ou aprovação de conta. Se preferir falar direto com uma pessoa, é só pedir na conversa.",
+      "Quem conversa com você no WhatsApp é o nosso consultor. A primeira mensagem, de boas-vindas, é automática. Depois de uma conversa comercial, o consultor pode pedir a um assistente de inteligência artificial que leia a conversa e organize um resumo com os dados da sua operação, para registrar o atendimento no nosso sistema. Para isso, o conteúdo dessa conversa é processado pela Anthropic (fornecedora do modelo de IA Claude). A IA só lê a conversa quando o consultor pede; ela não conversa com você.",
+      "Nenhuma decisão é tomada só pela IA: o consultor confere o resumo e decide se segue com o atendimento. A IA não informa taxas, preços ou aprovação de conta.",
     ],
   },
   {

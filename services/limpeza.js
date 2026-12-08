@@ -4,7 +4,7 @@
 //      histórico de contatos e o diagnóstico aprovado);
 //   2. diagnósticos recusados (NÃO do consultor);
 //   3. contas da área do cliente recusadas (com sessões e logins);
-//   4. conversas de quem nunca virou card (mensagens e contato), sem pendência aberta e sem mensagem no prazo;
+//   4. conversas de quem nunca virou card (mensagens, resumos da análise e contato), sem pendência aberta e sem mensagem no prazo;
 //   5. registros de deduplicação do webhook (só ids de mensagem).
 // Cards ativos no Kanban nunca são apagados. Tudo numa transação: ou apaga tudo, ou nada.
 
@@ -40,6 +40,7 @@ const PASSOS = [
   ["sessoes_recusadas", `DELETE FROM cliente_sessoes WHERE "userId" IN (${RECUSADAS})`],
   ["logins_recusados", `DELETE FROM cliente_contas WHERE "userId" IN (${RECUSADAS})`],
   ["contas_recusadas", `DELETE FROM cliente_usuarios WHERE id IN (${RECUSADAS})`],
+  ["analises_sem_card", `DELETE FROM conversas_analise WHERE phone_number IN (${SEM_CARD})`],
   ["mensagens_sem_card", `DELETE FROM mensagens_historico WHERE phone_number IN (${SEM_CARD})`],
   ["contatos_sem_card", `DELETE FROM contatos WHERE phone_number IN (${SEM_CARD})`],
   ["eventos_webhook", "DELETE FROM eventos_processados WHERE created_at < datetime('now', ?1)"],

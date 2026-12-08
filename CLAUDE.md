@@ -71,6 +71,17 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
 - `services/dashboard.js` + `app/api/dashboard/metrics` · `app/(crm)/kanban`, `app/(crm)/dashboard`, `components/`
 - `lib/piloto.js` — modo piloto (`PILOTO_ATIVO`, desligado por padrão): contato novo só entra com a frase do site
   ("Quero um diagnóstico") ou na lista `PILOTO_NUMEROS_TESTE`; o resto é ignorado sem gravar nada (`tests/piloto.test.js`)
+- Modo "só abordagem" (08/12/2026, `BOT_SO_ABORDAGEM`, ligado por padrão; `false` desliga): enquanto o consultor
+  refaz o roteiro, todo contato não pausado (inclusive do site) recebe só `MENSAGEM_BOAS_VINDAS`, uma vez; o bot
+  pausa o contato e avisa o consultor. Sem IA, sem diagnóstico (`abordarEPassar` em `services/processarMensagem.js`,
+  `tests/soAbordagem.test.js`)
+- Análise da conversa do consultor (08/12/2026): a IA não conversa com o cliente; o consultor conversa e a IA só lê com ordem
+  dele. `services/analiseConversa.js` + `/api/cron/conversas-paradas` (a cada 5 min, Vercel Pro): conversa parada há
+  `CONVERSA_PARADA_MIN` (60) com mensagem do consultor, sem card e sem IGNORAR → pergunta no WhatsApp do consultor com o
+  final do telefone como código: RESUMO (ou "sim") guarda o resumo em `conversas_analise` (migração 15); CARD (ou "sim card")
+  cria o card em "Contato Recebido" pelo mesmo `decidirPendencia`; NÃO não lê nada; IGNORAR marca `contatos.analise_ignorar`.
+  CARD/RESUMO + dígitos valem a qualquer hora. `message.sent` grava o que o consultor digita para qualquer contato (número
+  novo nasce pausado), menos IGNORADO sem card (`tests/analiseConversa.test.js`, `tests/envioCelular.test.js`)
 - `services/triagem.js` — quem chama sem vir do site recebe as boas-vindas fixas do "assistente virtual do Alexandre"
   (1 pessoal · 2 já é cliente/suporte · 3 meios de pagamento). 1 e 2 → bot pausado + aviso ao consultor; 3 → "vou fazer
   algumas perguntas…, pode ser?": sim → diagnóstico, não → consultor. Estado em `contatos.triagem` (migração 8); respostas
@@ -152,15 +163,16 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
 ## Regras de negócio (nunca quebrar; cada uma tem teste)
 
 1. **Aprovação humana pré-CRM:** nenhum card nasce sem SIM do consultor (WhatsApp `ADMIN_WHATSAPP_NUMBER` ou botão no
-   painel, mesma função `decidirPendencia`). Aviso que falha não perde o lead (fica no painel). Única outra porta: o
-   cadastro manual pelo próprio consultor no Kanban (`services/leadManual.js`, "+ Novo cliente"), que já é a decisão
-   humana; o contato nasce com a IA pausada.
+   painel, mesma função `decidirPendencia`). Aviso que falha não perde o lead (fica no painel). Outras portas, todas decisão
+   humana: o cadastro manual pelo próprio consultor no Kanban (`services/leadManual.js`, "+ Novo cliente"; o contato nasce
+   com a IA pausada) e, desde 08/12/2026, o CARD do consultor no WhatsApp dele (`services/analiseConversa.js`).
 2. **Transbordo humano:** contato `pausado_humano` nunca recebe resposta da IA; mensagem do cliente nunca reativa o bot.
    Só o consultor troca o modo (ficha). Falha da IA pausa o contato e alerta o consultor.
 3. **Webhook:** assinatura HMAC obrigatória; descarta `fromMe` no `message.received`, grupos e status; deduplicação por
    `messageId` na mesma transação que grava a mensagem. `message.sent` (o consultor digitando no celular do bot, decidido
-   em 29/11/2026) só entra no histórico do card como `consultor`: contato com card, eco da IA/painel descartado, nunca
-   aciona a IA nem muda o modo do contato (`tests/envioCelular.test.js`).
+   em 29/11/2026) entra no histórico como `consultor` (desde 08/12/2026 também sem card, menos número IGNORADO sem card;
+   número novo nasce pausado), eco da IA/painel descartado, nunca aciona a IA nem muda o modo de contato existente
+   (`tests/envioCelular.test.js`).
 4. **Fornecedor:** Operando e Operando dentro das expectativas exigem `fornecedor_operacao` (HTTP 400). Desde 30/11/2026
    (decisão do consultor) "Aprovado" aceita card sem fornecedor; a conversão do Dashboard continua contando "Aprovado".
    Trocar o fornecedor descarta a precificação.

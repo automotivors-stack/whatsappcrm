@@ -1,6 +1,7 @@
 {
   "crons": [
     { "path": "/api/cron/limpeza", "schedule": "17 6 * * *" },
-    { "path": "/api/cron/lembrete-contatos", "schedule": "0 11 * * *" }
+    { "path": "/api/cron/lembrete-contatos", "schedule": "0 11 * * *" },
+    { "path": "/api/cron/conversas-paradas", "schedule": "*/5 * * * *" }
   ]
 }

@@ -60,13 +60,16 @@ test("simulação conta e não apaga nada", async () => {
 });
 
 test("apaga perdidos antigos, recusados antigos e conversas sem card antigas; mantém o resto", async () => {
+  // Resumo da análise de conversa (08/12/2026) de um contato sem card antigo e de um recente.
+  await db.execute("INSERT INTO conversas_analise (phone_number, status, resumo) VALUES ('5500900000004', 'resumo', 'x'), ('5500900000005', 'resumo', 'y')");
   const r = await limparDadosAntigos(db);
   assert.deepEqual(r.itens, {
     agenda_de_perdidos: 1, interacoes_de_perdidos: 1, historico_de_perdidos: 0, contas_desvinculadas: 1, diagnosticos_de_perdidos: 1, cards_perdidos: 1,
     diagnosticos_recusados: 1, sessoes_recusadas: 1, logins_recusados: 1, contas_recusadas: 1,
     // 02 (o card perdido saiu nesta mesma limpeza), 04 e 07 (diagnóstico recusado saiu antes)
-    mensagens_sem_card: 3, contatos_sem_card: 3, eventos_webhook: 1,
+    analises_sem_card: 1, mensagens_sem_card: 3, contatos_sem_card: 3, eventos_webhook: 1,
   });
+  assert.equal(await n("conversas_analise"), 1);
   assert.deepEqual((await db.execute("SELECT id FROM oportunidades ORDER BY id")).rows.map((x) => Number(x.id)), [1, 3]);
   assert.deepEqual((await db.execute("SELECT phone_number FROM contatos ORDER BY 1")).rows.map((x) => x.phone_number.slice(-1)),
     ["1", "3", "5", "6", "8"]);
