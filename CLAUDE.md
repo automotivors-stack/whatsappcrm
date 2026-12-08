@@ -71,6 +71,10 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
 - `services/dashboard.js` + `app/api/dashboard/metrics` · `app/(crm)/kanban`, `app/(crm)/dashboard`, `components/`
 - `lib/piloto.js` — modo piloto (`PILOTO_ATIVO`, desligado por padrão): contato novo só entra com a frase do site
   ("Quero um diagnóstico") ou na lista `PILOTO_NUMEROS_TESTE`; o resto é ignorado sem gravar nada (`tests/piloto.test.js`)
+- Modo "só abordagem" (08/12/2026, `BOT_SO_ABORDAGEM`, ligado por padrão; `false` desliga): enquanto o consultor
+  refaz o roteiro, todo contato não pausado (inclusive do site) recebe só `MENSAGEM_BOAS_VINDAS`, uma vez; o bot
+  pausa o contato e avisa o consultor. Sem IA, sem diagnóstico (`abordarEPassar` em `services/processarMensagem.js`,
+  `tests/soAbordagem.test.js`)
 - `services/triagem.js` — quem chama sem vir do site recebe as boas-vindas fixas do "assistente virtual do Alexandre"
   (1 pessoal · 2 já é cliente/suporte · 3 meios de pagamento). 1 e 2 → bot pausado + aviso ao consultor; 3 → "vou fazer
   algumas perguntas…, pode ser?": sim → diagnóstico, não → consultor. Estado em `contatos.triagem` (migração 8); respostas

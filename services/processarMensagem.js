@@ -11,6 +11,7 @@ import { admitidoNoPiloto, configPiloto } from "../lib/piloto.js";
 import { lerMensagemDoSite } from "../lib/origemSite.js";
 import { configLimitesIA, cortarMensagem } from "../lib/limitesIA.js";
 import { motivoFalhaIA } from "../lib/motivoFalhaIA.js";
+import { MENSAGEM_BOAS_VINDAS } from "./triagem.js";
 
 export const STATUS_PAUSADO = "pausado_humano";
 
@@ -23,8 +24,20 @@ export function contextoPadrao() {
     agente: responderComAgente,
     piloto: configPiloto(),
     limitesIA: configLimitesIA(),
+    soAbordagem: modoSoAbordagem(),
   };
 }
+
+/**
+ * Modo "só abordagem" (pedido do consultor em 08/12/2026, enquanto o novo roteiro não fica pronto): todo contato
+ * que não está pausado recebe só a mensagem de abordagem (boas-vindas), uma vez; o bot pausa e avisa o consultor.
+ * Sem IA, sem diagnóstico. Ligado por padrão; `BOT_SO_ABORDAGEM=false` volta ao roteiro completo.
+ */
+export function modoSoAbordagem(env = process.env) {
+  return String(env.BOT_SO_ABORDAGEM ?? "").trim().toLowerCase() !== "false";
+}
+
+export const MOTIVO_ABORDAGEM = "chamou no WhatsApp e recebeu a mensagem de abordagem";
 
 export function textoLimiteIA(telefone, limite) {
   return `⚠️ *Limite da IA atingido:* o contato +${telefone} recebeu ${limite} respostas da IA na última hora. A IA foi pausada nesse contato para proteger o custo. Responda você pelo WhatsApp do bot ou reative a IA pela ficha.`;
@@ -167,6 +180,26 @@ async function registrarEnvioDoCelular(ctx, msg) {
   return { acao: "salvo_consultor" };
 }
 
+/** Modo só abordagem: manda a abordagem (se o contato ainda não recebeu), pausa o bot e avisa o consultor. */
+async function abordarEPassar(ctx, telefone, msg, conteudo) {
+  const { db } = ctx;
+  const { rows } = await db.execute({ sql: "SELECT triagem FROM contatos WHERE phone_number = ?", args: [telefone] });
+  const jaAbordado = rows[0]?.triagem != null;
+  if (!jaAbordado) {
+    await ctx.enviar(msg.from, MENSAGEM_BOAS_VINDAS, { idempotencyKey: `abordagem-${msg.id}`.slice(0, 255) });
+    await db.execute({
+      sql: "INSERT INTO mensagens_historico (phone_number, role, content) VALUES (?, 'assistant', ?)",
+      args: [telefone, MENSAGEM_BOAS_VINDAS],
+    });
+    await db.execute({
+      sql: "UPDATE contatos SET triagem = 'encaminhado', updated_at = CURRENT_TIMESTAMP WHERE phone_number = ?",
+      args: [telefone],
+    });
+  }
+  await encaminharAoConsultor(ctx, telefone, jaAbordado ? "mandou mensagem (bot só na abordagem)" : MOTIVO_ABORDAGEM, conteudo);
+  return { acao: jaAbordado ? "encaminhado" : "abordado" };
+}
+
 export async function processarEventoOpenWA(ctx, payload) {
   const { db } = ctx;
   if (payload?.event === "message.sent") return registrarEnvioDoCelular(ctx, payload.data ?? {});
@@ -254,6 +287,8 @@ export async function processarEventoOpenWA(ctx, payload) {
     // Transbordo humano: a IA não responde; a mensagem fica só no histórico.
     return { acao: "salvo_pausado" };
   }
+
+  if (ctx.soAbordagem) return abordarEPassar(ctx, telefone, msg, conteudo);
 
   // Teto de respostas da IA por contato: passou, pausa e avisa o consultor (a mensagem já ficou no histórico).
   const respondidas = await db.execute({
