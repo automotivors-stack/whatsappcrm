@@ -78,7 +78,7 @@ function paraObjeto(linha) {
 }
 
 /** Lista os cards (mais recentes primeiro). Filtros opcionais, todos parametrizados:
- *  status (uma das 7 fases), fornecedor ("Pushin Pay", "Kluubpay" ou "sem_parceiro") e
+ *  status (uma das fases do Kanban), fornecedor ("Pushin Pay", "Kluubpay" ou "sem_parceiro") e
  *  busca (nome/razão social ou documento; com ou sem pontuação no documento). */
 export async function listarLeads(db, { status, fornecedor, busca, perdidos = false } = {}) {
   // Perdidos saem do Kanban: a lista padrão traz só os ativos; perdidos=true traz só os perdidos.

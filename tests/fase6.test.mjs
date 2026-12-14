@@ -74,7 +74,7 @@ afterEach(() => { db.close(); rmSync(pasta, { recursive: true, force: true }); }
 test("funil e conversão seguem o período", async () => {
   const tudo = await obterMetricas(db, { periodo: "tudo" });
   assert.equal(tudo.funil.total, 7);
-  assert.deepEqual(tudo.funil.fases.map((f) => f.quantidade), [2, 1, 0, 0, 1, 2, 1]);
+  assert.deepEqual(tudo.funil.fases.map((f) => f.quantidade), [2, 0, 0, 0, 1, 0, 0, 1, 2, 1]);
   assert.equal(tudo.funil.convertidos, 4); // C, D, E, F
   assert.equal(tudo.funil.conversao, 4 / 7);
   const noventa = await obterMetricas(db, { periodo: "90d" });

@@ -114,7 +114,10 @@ test("pendente não vê nada do CRM; liberada com card vê só fase e mensagens 
 
   const depois = await dadosAreaCliente(db, u.id);
   assert.equal(depois.andamento.fase, FASES_CLIENTE["Avançado"]);
-  assert.equal(depois.andamento.etapa, 3);
+  // As três fases da cadência de contato (14/12/2026) viram uma etapa só para o cliente: Avançado é a 4ª de 8.
+  assert.equal(depois.andamento.etapa, 4);
+  assert.equal(depois.andamento.total, 8);
+  assert.equal(depois.andamento.etapas.filter((e) => e === "Em contato com o consultor").length, 1);
   assert.equal(depois.mensagens.length, 2, "só as entregues");
   assert.ok(depois.mensagens.some((m) => m.canal === "E-mail" && !m.texto.includes("<")), "e-mail vira texto puro");
   const tudo = JSON.stringify(depois);
