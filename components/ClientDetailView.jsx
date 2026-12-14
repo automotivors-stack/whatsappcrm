@@ -21,6 +21,7 @@ import ApagarDadosCliente from "./ApagarDadosCliente.jsx";
 import EditarDadosCard from "./EditarDadosCard.jsx";
 import { htmlParaTexto } from "../lib/proposta.js";
 import PainelComunicacaoCliente from "./PainelComunicacaoCliente.jsx";
+import CopiarTelefone from "./CopiarTelefone.jsx";
 
 const ROTULO_INTERACAO = { whatsapp_enviado: "WhatsApp enviado", email_enviado: "E-mail enviado" };
 
@@ -338,6 +339,7 @@ export default function ClientDetailView({ leadId, faseDesejada, editar = false,
                     {lead.documento ?? "Documento não informado"}
                     {lead.tipo_pessoa ? ` · ${lead.tipo_pessoa}` : ""}
                   </p>
+                  <CopiarTelefone telefone={lead.whatsapp_contato || lead.phone_number} />
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <BadgeFornecedor fornecedor={lead.fornecedor_operacao} />
                     {lead.origem_card === "manual" && (
