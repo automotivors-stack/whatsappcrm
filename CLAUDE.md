@@ -149,6 +149,11 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
 - Jarvis (06/12/2026): `JARVIS_CHAVE_LEITURA` no `proxy.js` (`ROTAS_JARVIS`): chave Bearer só de leitura para o
   assistente pessoal do consultor (Open WebUI). Só GET de `/api/leads`, `/api/leads/<id>` e `/api/dashboard/metrics`;
   qualquer escrita ou outra rota com a chave dá 403; chave errada conta no bloqueio por IP (`tests/jarvisLeitura.test.js`)
+- Conector do Claude (14/12/2026): servidor MCP em `/api/mcp` (`app/api/mcp/route.js`, `@modelcontextprotocol/sdk`, sem sessão)
+  com as ferramentas de `lib/conectorClaude.js` (listar/ver cards, agenda, métricas, conversas; criar, importar em lote,
+  mover, editar, registrar contato, agendar). Chave `CONECTOR_CLAUDE_CHAVE` no `proxy.js`, só para essa rota. Usa as funções
+  do Kanban (mesmas regras). Fora: apagar, marcar perdido, enviar mensagens, aprovar, modo do bot e precificação.
+  Instalação: `docs/conector-claude.md` (`tests/conectorClaude.test.js`)
 - Landing pública: `app/(site)/page.jsx` + `components/landing/` (hero WebGL em `tunel.js`, GSAP/ScrollTrigger,
   modo estático para `prefers-reduced-motion` e sem JS). Não lê banco nem dados do CRM. Plano: `docs/landing.md`
 - `components/ui/works-wheel.jsx` (roda de cartões, usada no bloco de pilares): copiado de prompt externo, com um acréscimo
