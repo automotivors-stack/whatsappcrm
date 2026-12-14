@@ -103,8 +103,8 @@ test("Dashboard: fora do funil conta até a fase em que estava", () => {
     { fase: "Sem perfil", fase_ao_sair: "Interessado" },
     { fase: "Sem perfil", fase_ao_sair: null },
   ]);
-  assert.equal(r.length, 7);
-  assert.deepEqual(r.map((f) => f.chegaram), [4, 3, 2, 0, 0, 0, 0]);
+  assert.equal(r.length, 10);
+  assert.deepEqual(r.map((f) => f.chegaram), [4, 3, 3, 3, 3, 2, 0, 0, 0, 0]);
 });
 
 test("limpeza: Sem perfil há mais de 60 dias sai; recente e Pipeline futuro ficam", async () => {

@@ -398,7 +398,7 @@ export default function DashboardPage() {
                 ? `${porcento(dados.operacao.atingimento_volume)} do volume declarado (${compacto(dados.operacao.volume_declarado)})`
                 : "Volume declarado sem valor numérico"}
             />
-            <Tile rotulo="Contas em operação" valor={dados.operacao.contas_em_operacao} detalhe="Fases 6 e 7 do pipeline" />
+            <Tile rotulo="Contas em operação" valor={dados.operacao.contas_em_operacao} detalhe="Operando e Operando dentro das expectativas" />
             <Tile
               rotulo={`Conversão do funil · ${dados.periodo.rotulo.toLowerCase()}`}
               valor={porcento(dados.funil.conversao)}

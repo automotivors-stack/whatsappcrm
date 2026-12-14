@@ -19,7 +19,7 @@ são nomes de coluna e condições de uma lista fixa; nenhum valor vindo da requ
 
 Filtros opcionais, combináveis:
 
-- `status`: uma das 7 fases (`Contato Recebido`, `Interessado`, `Avançado`, `Conta em Análise`, `Aprovado`, `Operando`, `Operando dentro das expectativas`)
+- `status`: uma das fases do Kanban (`Contato Recebido`, `Contato feito`, `Contato D3`, `Contato D4`, `Interessado`, `Avançado`, `Conta em Análise`, `Aprovado`, `Operando`, `Operando dentro das expectativas`, `Pipeline futuro`, `Sem perfil`)
 - `fornecedor`: `Pushin Pay`, `Kluubpay` ou `sem_parceiro`
 - `busca`: parte do nome/razão social ou do documento (até 100 caracteres). Termo só com dígitos e `. - /` também encontra o documento sem pontuação (`12345678` acha `12.345.678/0001-90`). `%` e `_` são tratados como texto.
 

@@ -13,13 +13,13 @@ import { lerDecimal } from "../lib/formato.js";
 import { atualizarLead, listarLeads, obterDossie } from "../services/leads.js";
 import { proxy } from "../proxy.js";
 
-test("as 9 fases, na ordem: 7 do funil + Pipeline futuro e Sem perfil", () => {
+test("as 12 fases, na ordem: 10 do funil + Pipeline futuro e Sem perfil", () => {
   assert.deepEqual(NOMES_FASES, [
-    "Contato Recebido", "Interessado", "Avançado", "Conta em Análise",
+    "Contato Recebido", "Contato feito", "Contato D3", "Contato D4", "Interessado", "Avançado", "Conta em Análise",
     "Aprovado", "Operando", "Operando dentro das expectativas", "Pipeline futuro", "Sem perfil",
   ]);
   // Desde 30/11/2026, "Aprovado" aceita card sem fornecedor; "Operando" em diante exige.
-  assert.deepEqual(NOMES_FASES.map(exigeFornecedor), [false, false, false, false, false, true, true, false, false]);
+  assert.deepEqual(NOMES_FASES.map(exigeFornecedor), [false, false, false, false, false, false, false, false, true, true, false, false]);
 });
 
 // Cada linha: [id, percentual, fixo] exatamente como no comando da Fase 2.

@@ -65,14 +65,17 @@ test("resumo por fase: chegaram, no momento, perdidos e conversão entre fases",
     { fase: "Interessado", perdido: true, fase_ao_perder: "Interessado" },
   ];
   const r = resumoFases(cards);
-  assert.deepEqual(r.map((f) => f.chegaram), [6, 4, 2, 1, 1, 0, 0]);
-  assert.deepEqual(r.map((f) => f.ativos), [2, 1, 1, 0, 1, 0, 0]);
-  assert.equal(r[1].perdidos, 1);
-  assert.equal(r[0].conversao, null);
-  assert.equal(r[1].conversao, 4 / 6);
-  assert.equal(r[2].conversao, 2 / 4);
-  assert.equal(r[5].conversao, 0);
-  assert.equal(r[6].conversao, null); // nenhum chegou à anterior
+  // Com a cadência de contato (14/12/2026), quem está em "Interessado" passou por Contato feito, D3 e D4.
+  assert.deepEqual(r.map((f) => f.chegaram), [6, 4, 4, 4, 4, 2, 1, 1, 0, 0]);
+  assert.deepEqual(r.map((f) => f.ativos), [2, 0, 0, 0, 1, 1, 0, 1, 0, 0]);
+  const por = Object.fromEntries(r.map((f) => [f.fase, f]));
+  assert.equal(por.Interessado.perdidos, 1);
+  assert.equal(por["Contato Recebido"].conversao, null);
+  assert.equal(por["Contato feito"].conversao, 4 / 6);
+  assert.equal(por.Interessado.conversao, 4 / 4);
+  assert.equal(por["Avançado"].conversao, 2 / 4);
+  assert.equal(por.Operando.conversao, 0);
+  assert.equal(por["Operando dentro das expectativas"].conversao, null); // nenhum chegou à anterior
 });
 
 test("períodos: mês atual, 60/90/120 dias e personalizado validado", () => {
@@ -93,8 +96,9 @@ test("métricas: perdidos ficam fora da carteira e da operação, contam nas fas
   await marcarPerdido(db, perdido, { motivos: ["conta_reprovada", "outra_empresa"] });
 
   const m = await obterMetricas(db, { periodo: "mes" });
-  assert.equal(m.fases[1].perdidos, 1);
-  assert.equal(m.fases[1].chegaram, 2);
+  const interessado = m.fases.find((f) => f.fase === "Interessado");
+  assert.equal(interessado.perdidos, 1);
+  assert.equal(interessado.chegaram, 2);
   assert.equal(m.carteira.total_clientes, 1);
   assert.equal(m.operacao.contas_em_operacao, 1);
   assert.equal(m.perdas.total, 1);

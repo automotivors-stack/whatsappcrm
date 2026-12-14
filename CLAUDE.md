@@ -48,7 +48,8 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
 - `app/api/webhooks/whatsapp` → `services/webhookOpenwa.js` (assinatura HMAC) → `services/processarMensagem.js`
 - `services/aiDiagnosticService.js` (IA, saída estruturada) · `services/agente.js` (ponto de entrada)
 - `services/aprovacao.js` (pendências, SIM/NÃO, `decidirPendencia`) · `app/api/aprovacoes` (fallback no painel)
-- `services/leads.js` + `app/api/leads` (Kanban, dossiê, interações) · `lib/kanban.js` (9 fases: 7 do funil + "Pipeline futuro"
+- `services/leads.js` + `app/api/leads` (Kanban, dossiê, interações) · `lib/kanban.js` (12 fases: 10 do funil, com "Contato feito", "Contato D3" e "Contato D4" entre "Contato Recebido" e
+  "Interessado" desde 14/12/2026, + "Pipeline futuro"
   e "Sem perfil", fora do funil; o Dashboard conta esses cards até `fase_ao_sair`; "Sem perfil" sai na limpeza após 60 dias)
 - Próximo contato (29/11/2026, migração 13): `lib/proximoContato.js` (marcador verde/amarelo/vermelho/cinza com texto, ordem
   por urgência na fase), `components/MarcadorContato.jsx`, `components/DefinirProximoContato.jsx` (janela ao arrastar).

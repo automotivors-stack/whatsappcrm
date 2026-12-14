@@ -11,6 +11,9 @@ import { ErroLeads, validarId } from "./leads.js";
 /** Fase do Kanban → texto para o cliente (mesma ordem de FASES). */
 export const FASES_CLIENTE = {
   "Contato Recebido": "Diagnóstico recebido",
+  "Contato feito": "Em contato com o consultor",
+  "Contato D3": "Em contato com o consultor",
+  "Contato D4": "Em contato com o consultor",
   Interessado: "Em conversa com o consultor",
   "Avançado": "Proposta em análise",
   "Conta em Análise": "Conta em análise (documentação)",
@@ -21,6 +24,9 @@ export const FASES_CLIENTE = {
   [FASE_PIPELINE_FUTURO]: "Atendimento em pausa",
   [FASE_SEM_PERFIL]: "Atendimento encerrado",
 };
+
+// Etapas que o cliente vê: as fases do funil sem repetir texto (as três da cadência de contato viram uma etapa só).
+const ETAPAS_CLIENTE = [...new Set(NOMES_FUNIL.map((f) => FASES_CLIENTE[f]))];
 
 const COLUNAS_CONTA = `id, name AS nome, email, telefone, empresa, status_acesso, oportunidade_id, "createdAt" AS criado_em, decidido_em`;
 
@@ -117,9 +123,9 @@ export async function dadosAreaCliente(db, usuarioId) {
   const andamento = {
     empresa: o.rows[0].nome_ou_razao_social ?? conta.empresa,
     fase: FASES_CLIENTE[fase] ?? "Em andamento",
-    etapa: Math.max(0, NOMES_FUNIL.indexOf(faseNaBarra)) + 1,
-    total: NOMES_FUNIL.length,
-    etapas: NOMES_FUNIL.map((f) => FASES_CLIENTE[f]),
+    etapa: Math.max(0, ETAPAS_CLIENTE.indexOf(FASES_CLIENTE[faseNaBarra])) + 1,
+    total: ETAPAS_CLIENTE.length,
+    etapas: ETAPAS_CLIENTE,
   };
 
   // Só o que de fato chegou ao cliente (status 'sucesso'). E-mail vira texto puro.
