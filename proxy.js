@@ -55,6 +55,19 @@ export const ROTAS_PUBLICAS = [
 export const ROTAS_JARVIS = [/^\/api\/leads$/, /^\/api\/leads\/\d+$/, /^\/api\/dashboard\/metrics$/];
 export const MIN_CHAVE_JARVIS = 32;
 
+/**
+ * Conector do Claude (14/12/2026, lib/conectorClaude.js): "Authorization: Bearer <CONECTOR_CLAUDE_CHAVE>" abre SÓ a rota
+ * do servidor MCP (/api/mcp). Lá as ferramentas leem e editam cards pelas mesmas funções do Kanban (sem apagar, sem
+ * marcar perdido, sem enviar mensagens). Com a chave em outra rota, 403. Chave errada conta como senha errada.
+ * Sem a variável, ou com menos de MIN_CHAVE_JARVIS caracteres, a chave não abre nada (falha fechada).
+ */
+export const CAMINHO_CONECTOR = "/api/mcp";
+export const METODOS_CONECTOR = ["POST", "GET", "DELETE"];
+
+export function rotaConector(metodo, caminho) {
+  return caminho === CAMINHO_CONECTOR && METODOS_CONECTOR.includes(metodo);
+}
+
 export function leituraJarvis(metodo, caminho) {
   return metodo === "GET" && ROTAS_JARVIS.some((r) => r.test(caminho));
 }
@@ -137,6 +150,11 @@ export function proxy(request) {
     if (chave.length >= MIN_CHAVE_JARVIS && iguais(enviada, chave)) {
       if (leituraJarvis(request.method, new URL(request.url).pathname)) return undefined;
       return recusar(request, 403, "A chave do Jarvis só lê leads e métricas.");
+    }
+    const chaveConector = process.env.CONECTOR_CLAUDE_CHAVE ?? "";
+    if (chaveConector.length >= MIN_CHAVE_JARVIS && iguais(enviada, chaveConector)) {
+      if (rotaConector(request.method, new URL(request.url).pathname)) return undefined;
+      return recusar(request, 403, "A chave do conector do Claude só abre /api/mcp.");
     }
     registrarFalha(ip, agora);
     return recusar(request, 401, "Acesso restrito.");
