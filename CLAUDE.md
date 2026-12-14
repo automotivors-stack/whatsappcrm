@@ -58,6 +58,8 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
   `components/CedulaContatos.jsx`: cédula sob o "+ Novo cliente" (hoje e atrasados), fechada numa linha e aberta como menu.
   `services/lembreteContatos.js` + `/api/cron/lembrete-contatos`: aviso no WhatsApp do consultor às 8h (Cron da Vercel,
   `CRON_SECRET`, `lib/cron.js`); sem nada para o dia, não manda (`tests/contatosRegistrados.test.js`)
+- Telefone na ficha (14/12/2026): abaixo do nome, com botão "📋 Copiar" (`components/CopiarTelefone.jsx`, copia `+55…` por
+  `telefoneParaCopiar` em `lib/telefone.js`) para o contato manual pelo WhatsApp do celular (`tests/copiarTelefone.test.js`)
 - Kanban (30/11/2026): títulos das fases fixos no topo ao rolar (faixa `sticky` com rolagem lateral sincronizada); busca por
   nome, contato, e-mail, documento ou telefone (`lib/buscaCards.js`); editar dados do card pelo ✏️ da capa ou "Editar dados"
   da ficha (`services/editarCard.js` + `PATCH /api/leads/[id]/dados` + `components/EditarDadosCard.jsx`; o telefone editado
