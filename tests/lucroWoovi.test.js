@@ -13,8 +13,8 @@ import { montarProposta } from "../lib/proposta.js";
 import { atualizarLead } from "../services/leads.js";
 import { obterMetricas } from "../services/dashboard.js";
 
-test("Woovi é o terceiro parceiro, com R$ 0,10 por transação (venda ou saque)", () => {
-  assert.deepEqual(FORNECEDORES, ["Pushin Pay", "Kluubpay", "Woovi"]);
+test("o terceiro parceiro (Woovi, hoje \"Outros\") tem R$ 0,10 por transação, com R$ 0,10 por transação (venda ou saque)", () => {
+  assert.deepEqual(FORNECEDORES, ["Pushin Pay", "Kluubpay", "Outros"]);
   assert.equal(CUSTO_TRANSACAO_WOOVI, 0.1);
   const item = itemDeCusto(WOOVI, "transacao");
   assert.equal(item.fixo, 0.1);
@@ -54,8 +54,8 @@ beforeEach(async () => {
   const prec = JSON.stringify(montarPrecificacao(WOOVI, { itens: { transacao: { fixo: 0.4 } } }));
   await db.execute({
     sql: `INSERT INTO oportunidades (id, nome_ou_razao_social, status_kanban, fornecedor_operacao, dados_precificacao, vendas_mes, saques_mes, lucro_real_mes, proximo_contato_em)
-          VALUES (1, '[EXEMPLO] Woovi A', 'Operando', 'Woovi', ?, 3000, 500, 900, datetime('now', '+2 days')),
-                 (2, '[EXEMPLO] Woovi sem preço', 'Operando', 'Woovi', NULL, 100, 0, 0, NULL),
+          VALUES (1, '[EXEMPLO] Woovi A', 'Operando', 'Outros', ?, 3000, 500, 900, datetime('now', '+2 days')),
+                 (2, '[EXEMPLO] Woovi sem preço', 'Operando', 'Outros', NULL, 100, 0, 0, NULL),
                  (3, '[EXEMPLO] Pushin', 'Operando', 'Pushin Pay', NULL, 50, 50, 500, NULL)`,
     args: [prec],
   });
@@ -77,5 +77,5 @@ test("Dashboard: lucro calculado por conta e no total, ao lado do lançado (que 
   assert.equal(porNome["[EXEMPLO] Pushin"].lucro_calculado, null);
   assert.deepEqual(m.lucro.calculado, { contas: 2, contas_sem_preco: 1, transacoes: 3600, receita: 1400, custo: 360, lucro: 1050 });
   assert.equal(m.lucro.realizado, 1400); // lançado à mão: 900 + 0 + 500, sem mudança
-  assert.ok(m.carteira.parceiros.some((p) => p.fornecedor === "Woovi" && p.clientes === 2));
+  assert.ok(m.carteira.parceiros.some((p) => p.fornecedor === "Outros" && p.clientes === 2));
 });

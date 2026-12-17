@@ -858,7 +858,7 @@ export default function ClientDetailView({ leadId, faseDesejada, editar = false,
                     if (!calc) return null;
                     return (
                       <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 sm:col-span-2">
-                        <strong className="text-slate-900">Lucro calculado (Woovi):</strong>{" "}
+                        <strong className="text-slate-900">Lucro calculado (Outros):</strong>{" "}
                         {calc.lucro === null
                           ? "defina na Precificação o valor cobrado do cliente por transação."
                           : `${dinheiro(calc.lucro)} = (${dinheiro(calc.preco ?? 0)} − ${dinheiro(calc.custo_unitario)}) × ${calc.transacoes} transações (vendas + saques salvos).`}

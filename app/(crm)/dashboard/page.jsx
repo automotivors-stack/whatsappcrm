@@ -278,7 +278,7 @@ function Auditoria({ contas, alertas, abrir }) {
                   </td>
                   <td className="px-2 py-2 text-right tabular-nums text-slate-900">
                     {!c.lucro_calculado ? (
-                      <span className="text-xs text-slate-400" title="Lucro calculado só para clientes Woovi">só Woovi</span>
+                      <span className="text-xs text-slate-400" title="Lucro calculado só para clientes Outros">só Outros</span>
                     ) : c.lucro_calculado.lucro === null ? (
                       <span className="text-xs font-medium text-amber-800">defina o preço na precificação</span>
                     ) : (
@@ -384,11 +384,11 @@ export default function DashboardPage() {
               <MedidorMeta progresso={dados.lucro.progresso} />
             </Tile>
             <Tile
-              rotulo="Lucro calculado · clientes Woovi"
+              rotulo="Lucro calculado · clientes Outros"
               valor={BRL.format(dados.lucro.calculado.lucro)}
               detalhe={dados.lucro.calculado.contas === 0
-                ? "Nenhum cliente Woovi em operação."
-                : `${NUM_INT.format(dados.lucro.calculado.transacoes)} transações · receita ${BRL.format(dados.lucro.calculado.receita)} − custo Woovi ${BRL.format(dados.lucro.calculado.custo)}${
+                ? "Nenhum cliente Outros em operação."
+                : `${NUM_INT.format(dados.lucro.calculado.transacoes)} transações · receita ${BRL.format(dados.lucro.calculado.receita)} − custo Outros ${BRL.format(dados.lucro.calculado.custo)}${
                   dados.lucro.calculado.contas_sem_preco ? ` · ${dados.lucro.calculado.contas_sem_preco} sem preço definido` : ""}`}
             />
             <Tile
