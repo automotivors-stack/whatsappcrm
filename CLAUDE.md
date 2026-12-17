@@ -65,7 +65,8 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
   nome, contato, e-mail, documento ou telefone (`lib/buscaCards.js`); editar dados do card pelo ✏️ da capa ou "Editar dados"
   da ficha (`services/editarCard.js` + `PATCH /api/leads/[id]/dados` + `components/EditarDadosCard.jsx`; o telefone editado
   é o de contato, `whatsapp_contato`; a conversa do bot segue no `phone_number`) (`tests/editarBusca.test.js`)
-- Woovi (30/11/2026): terceiro parceiro (`WOOVI` em `lib/custosParceiros.js`, custo R$ 0,10 por transação, venda ou saque).
+- Woovi (30/11/2026; desde 17/12/2026 aparece como **"Outros"** em todo o CRM, migração 16 converteu os cards): terceiro
+  parceiro (`WOOVI` em `lib/custosParceiros.js`, valor `"Outros"`, custo R$ 0,10 por transação, venda ou saque).
   `lib/lucroOperacao.js`: lucro calculado = (preço por transação da precificação − custo) × (vendas + saques do mês; migração
   14: `vendas_mes`, `saques_mes`, lançados no bloco "Operação"). Dashboard mostra ao lado do lucro lançado, sem entrar na
   meta (`tests/lucroWoovi.test.js`)
@@ -198,7 +199,7 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
 - Próximo contato (29/11/2026): **nenhum card muda de fase sem data e horário futuros** (exceto para "Sem perfil"); o
   cadastro manual exige a data; card do bot nasce sem data (cinza, "Definir contato"). Vermelho assim que passa do horário.
 
-- Woovi (30/11/2026): parceiro com custo de **R$ 0,10 por transação** (venda e saque); o cliente paga um valor fixo por
+- Woovi (30/11/2026; nome "Outros" na tela desde 17/12/2026): parceiro com custo de **R$ 0,10 por transação** (venda e saque); o cliente paga um valor fixo por
   transação; o lucro calculado fica **ao lado** do lucro lançado à mão (piloto), e a meta continua usando o lançado.
 - Grafia do parceiro no sistema: **Kluubpay** (não confirmada; o manual e mensagens usam "KlubbPay").
 - Pushin Pay: cartão só **Visa e Mastercard**; fixo de **R$ 0,35 por parcela** (venda em Nx = 0,35 × N); crédito D+1

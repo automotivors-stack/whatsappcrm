@@ -27,13 +27,15 @@ beforeEach(async () => {
 });
 afterEach(() => { db.close(); rmSync(pasta, { recursive: true, force: true }); });
 
-const AGORA = new Date("2026-12-14T12:40:00Z"); // 09:40 em Brasília
+// Datas no ano que vem: o servidor confere "data futura" pelo relógio real, então datas fixas venceriam.
+const ANO = new Date().getFullYear() + 1;
+const AGORA = new Date(`${ANO}-12-14T12:40:00Z`); // 09:40 em Brasília
 const chamar = async (nome, args) => {
   const r = await executarFerramenta(db, nome, args, AGORA);
   return { erro: r.isError === true, texto: r.content[0].text, dados: r.isError ? null : JSON.parse(r.content[0].text) };
 };
 const card = (extra = {}) => ({
-  empresa: "[EXEMPLO] Loja A", nome_contato: "Ana", telefone: "+55 (11) 99999-0001", proximo_contato_em: "2026-12-15T10:00", ...extra,
+  empresa: "[EXEMPLO] Loja A", nome_contato: "Ana", telefone: "+55 (11) 99999-0001", proximo_contato_em: `${ANO}-12-15T10:00`, ...extra,
 });
 
 test("proxy: a chave do conector abre só /api/mcp; outras rotas 403; chave errada conta no bloqueio", () => {
@@ -62,9 +64,9 @@ test("proxy: sem a variável ou com chave curta, o conector fica fechado", () =>
 });
 
 test("próximo contato: data passada vira a próxima hora cheia de hoje (Brasília)", () => {
-  assert.equal(proximaHoraCheia(AGORA), "2026-12-14T10:00");
-  assert.deepEqual(ajustarProximoContato("2026-12-14T08:00", AGORA), { valor: "2026-12-14T10:00", ajustado: true });
-  assert.deepEqual(ajustarProximoContato("2026-12-14T16:00", AGORA), { valor: "2026-12-14T16:00", ajustado: false });
+  assert.equal(proximaHoraCheia(AGORA), `${ANO}-12-14T10:00`);
+  assert.deepEqual(ajustarProximoContato(`${ANO}-12-14T08:00`, AGORA), { valor: `${ANO}-12-14T10:00`, ajustado: true });
+  assert.deepEqual(ajustarProximoContato(`${ANO}-12-14T16:00`, AGORA), { valor: `${ANO}-12-14T16:00`, ajustado: false });
 });
 
 test("ferramentas: toda ferramenta tem descrição e as de escrita não incluem apagar, perder ou enviar", () => {
@@ -77,7 +79,7 @@ test("ferramentas: toda ferramenta tem descrição e as de escrita não incluem 
 test("importar_cards: cria, move de fase com fornecedor, ajusta hora passada, separa 409 e erros", async () => {
   const r = await chamar("importar_cards", {
     cards: [
-      card({ fase: "Operando", fornecedor: "Pushin Pay", proximo_contato_em: "2026-12-14T08:00" }),
+      card({ fase: "Operando", fornecedor: "Pushin Pay", proximo_contato_em: `${ANO}-12-14T08:00` }),
       card({ empresa: "[EXEMPLO] Loja B", telefone: "+55 (21) 98888-0002", fase: "Avançado", email: "b@exemplo.com" }),
       card({ empresa: "[EXEMPLO] Repetida" }), // mesmo telefone da Loja A
       card({ empresa: "[EXEMPLO] Sem telefone", telefone: "123" }),
@@ -88,7 +90,7 @@ test("importar_cards: cria, move de fase com fornecedor, ajusta hora passada, se
   assert.equal(r.dados.criados, 3);
   assert.equal(r.dados.ja_existentes, 1);
   assert.equal(r.dados.com_erro, 1);
-  assert.match(r.dados.lista_criados[0].aviso, /ajustado para 2026-12-14 10:00/);
+  assert.match(r.dados.lista_criados[0].aviso, new RegExp(`ajustado para ${ANO}-12-14 10:00`));
   const { rows } = await db.execute("SELECT nome_ou_razao_social, status_kanban, fornecedor_operacao FROM oportunidades ORDER BY id");
   assert.deepEqual(rows.map((x) => [x.status_kanban, x.fornecedor_operacao]), [["Operando", "Pushin Pay"], ["Avançado", null], ["Contato Recebido", null]]);
   assert.match(r.dados.lista_criados[2].aviso ?? "", /não foi para "Operando"/);
@@ -101,7 +103,7 @@ test("ler, mover, editar, registrar contato e agenda", async () => {
   const { dados: { id } } = await chamar("criar_card", card());
   const lista = await chamar("listar_cards", { busca: "Loja A" });
   assert.equal(lista.dados.total, 1);
-  assert.equal(lista.dados.cards[0].proximo_contato, "2026-12-15T10:00");
+  assert.equal(lista.dados.cards[0].proximo_contato, `${ANO}-12-15T10:00`);
 
   assert.equal((await chamar("mover_card", { id, fase: "Interessado" })).dados.fase, "Interessado");
   const semFornecedor = await chamar("mover_card", { id, fase: "Operando" });
@@ -111,7 +113,7 @@ test("ler, mover, editar, registrar contato e agenda", async () => {
   assert.equal((await chamar("editar_card", { id, campos: { volume_mensal: "R$ 80 mil" } })).erro, false);
   assert.equal((await chamar("editar_card", { id, campos: { status_kanban: "Operando" } })).erro, true);
 
-  const reg = await chamar("registrar_contato", { id, canal: "ligacao", anotacao: "Pediu proposta", proximo_contato_em: "2027-01-10T09:00" });
+  const reg = await chamar("registrar_contato", { id, canal: "ligacao", anotacao: "Pediu proposta", proximo_contato_em: `${ANO + 1}-01-10T09:00` });
   assert.equal(reg.erro, false, reg.texto);
 
   const dossie = await chamar("ver_card", { id });
@@ -120,7 +122,7 @@ test("ler, mover, editar, registrar contato e agenda", async () => {
 
   assert.equal((await chamar("ver_card", { id: 999 })).erro, true);
   const agenda = await chamar("agenda_de_contatos", { dias: 0 });
-  assert.equal(agenda.dados.length, 0); // próximo contato só em 2027
+  assert.equal(agenda.dados.length, 0); // próximo contato só em janeiro do ano seguinte
 });
 
 test("MCP de ponta a ponta: initialize, tools/list com anotações e tools/call", async () => {
