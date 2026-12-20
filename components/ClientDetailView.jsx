@@ -345,6 +345,9 @@ export default function ClientDetailView({ leadId, faseDesejada, editar = false,
                     {lead.origem_card === "manual" && (
                       <span className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs text-slate-700">✍️ Cadastro manual</span>
                     )}
+                    {lead.origem_card === "site" && (
+                      <span className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs text-slate-700">🌐 Formulário do site</span>
+                    )}
                     <span className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-xs text-slate-700">
                       {lead.status_kanban}
                     </span>
@@ -560,7 +563,7 @@ export default function ClientDetailView({ leadId, faseDesejada, editar = false,
               </Bloco>
 
               {/* Bloco 1 */}
-              <Bloco titulo={lead.origem_card === "manual" ? "Diagnóstico (cadastro manual)" : "Diagnóstico da IA"}>
+              <Bloco titulo={lead.origem_card === "manual" ? "Diagnóstico (cadastro manual)" : lead.origem_card === "site" ? "Diagnóstico (formulário do site)" : "Diagnóstico da IA"}>
                 <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
                   {DIAGNOSTICO.map(([campo, rotulo]) => (
                     <div key={campo} className="min-w-0">

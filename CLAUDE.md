@@ -175,6 +175,10 @@ Resend (e-mail) · Anthropic (`@anthropic-ai/sdk`, IA do diagnóstico). Gerencia
    painel, mesma função `decidirPendencia`). Aviso que falha não perde o lead (fica no painel). Outras portas, todas decisão
    humana: o cadastro manual pelo próprio consultor no Kanban (`services/leadManual.js`, "+ Novo cliente"; o contato nasce
    com a IA pausada) e, desde 08/12/2026, o CARD do consultor no WhatsApp dele (`services/analiseConversa.js`).
+   **Exceção (decisão do consultor, 20/12/2026):** o formulário do site alexandretheofilo.com.br cria o card direto em
+   "Contato Recebido", sem o SIM (`services/leadSite.js`, `POST /api/webhooks/site` com a `SITE_LEADS_CHAVE`): quem
+   preencheu pediu o contato. Próximo contato = agora + 1 hora, IA pausada, aviso imediato no WhatsApp do consultor
+   (falha no aviso não perde o lead). Telefone que já tem card: só anota o pedido nas observações e puxa o contato.
 2. **Transbordo humano:** contato `pausado_humano` nunca recebe resposta da IA; mensagem do cliente nunca reativa o bot.
    Só o consultor troca o modo (ficha). Falha da IA pausa o contato e alerta o consultor.
 3. **Webhook:** assinatura HMAC obrigatória; descarta `fromMe` no `message.received`, grupos e status; deduplicação por

@@ -224,3 +224,18 @@ POST /api/aprovacoes/2   { "decisao": "NAO" }   → 200 { "resultado": "descarta
 - Já decidida (pelo WhatsApp, por outra aba ou ao mesmo tempo) → `409 { "error": "Este diagnóstico já foi decidido." }`.
   Duas aprovações simultâneas criam um único card.
 - `decisao` diferente de SIM/NAO → 400; id inexistente → 404; sem `Content-Type: application/json` → 415.
+
+## Leads do formulário do site (`POST /api/webhooks/site`, 20/12/2026)
+
+Rota pública no `proxy.js`, protegida pela chave do site (a rota confere em tempo constante).
+
+- Cabeçalhos: `Authorization: Bearer <SITE_LEADS_CHAVE>` e `Content-Type: application/json`.
+- Corpo: `{ nome, empresa, email, telefone, horario: "Manhã"|"Tarde"|"Noite", contato: "Telefone"|"WhatsApp"|"E-mail",
+  origem?, estimativa?, faixa?, dor?, recebidoEm? }` (o mesmo que o formulário do site valida).
+- `201 { id, novo, avisado }`: card em "Contato Recebido" com `origem_card = 'site'`, próximo contato em 1 hora, IA do
+  contato pausada e aviso no WhatsApp do consultor (`avisado: false` quando o aviso falhou; o card fica).
+  Telefone que já tem card: `novo: false`, o pedido vai para o topo das observações e o próximo contato passa para
+  1 hora (card perdido ou em "Sem perfil" só recebe a anotação).
+- Erros `{ error }`: 401 chave errada, 429 depois de 10 chaves erradas do mesmo IP em 15 min, 503 sem
+  `SITE_LEADS_CHAVE` (mínimo 32 caracteres), 415 sem JSON, 400 campo inválido.
+- Exceção à regra 1 (card sem SIM) decidida pelo consultor; ver `CLAUDE.md`.
